@@ -28,10 +28,23 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <footer>Kosmita AI • wersja webowa</footer></main>
 <script>
 const chat=document.querySelector('#chat'),form=document.querySelector('#form'),input=document.querySelector('#input'),send=document.querySelector('#send');
-const history=[];
+const STORAGE_KEY='kosmitaai_chat_v1';
+let history=[];
+function saveHistory(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(history));}catch(e){console.warn('Nie udało się zapisać historii',e);}}
 function bubble(text,who){const el=document.createElement('div');el.className='msg '+who;el.textContent=text;chat.append(el);chat.scrollTop=chat.scrollHeight;return el}
-form.addEventListener('submit',async e=>{e.preventDefault();const text=input.value.trim();if(!text||send.disabled)return;input.value='';bubble(text,'user');history.push({role:'user',parts:[{text}]});send.disabled=true;const pending=bubble('Kosmita myśli…','bot');
-try{const res=await fetch('https://kosmitaai.mazurkazimierz17.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:history.slice(-20)})});const data=await res.json();if(!res.ok)throw new Error(data.error||'Błąd serwera');const answer=data.text||'Nie udało się uzyskać odpowiedzi.';pending.textContent=answer;history.push({role:'model',parts:[{text:answer}]});}
+function restoreHistory(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');
+    if(Array.isArray(saved)) history=saved.filter(m=>m&&['user','model'].includes(m.role)&&Array.isArray(m.parts)&&m.parts[0]&&typeof m.parts[0].text==='string').slice(-200);
+  }catch(e){history=[];}
+  if(history.length){
+    chat.innerHTML='';
+    history.forEach(m=>bubble(m.parts[0].text,m.role==='user'?'user':'bot'));
+  }
+}
+restoreHistory();
+form.addEventListener('submit',async e=>{e.preventDefault();const text=input.value.trim();if(!text||send.disabled)return;input.value='';bubble(text,'user');history.push({role:'user',parts:[{text}]});history=history.slice(-200);saveHistory();send.disabled=true;const pending=bubble('Kosmita myśli…','bot');
+try{const res=await fetch('https://kosmitaai.mazurkazimierz17.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:history.slice(-20)})});const data=await res.json();if(!res.ok)throw new Error(data.error||'Błąd serwera');const answer=data.text||'Nie udało się uzyskać odpowiedzi.';pending.textContent=answer;history.push({role:'model',parts:[{text:answer}]});history=history.slice(-200);saveHistory();}
 catch(err){pending.textContent='Nie mogę teraz odpowiedzieć: '+err.message;}
 finally{send.disabled=false;input.focus();}
 });
