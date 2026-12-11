@@ -57,6 +57,10 @@ export default {
         return json({ error: "Wiadomość jest pusta." }, 400, cors);
       }
 
+      if (!env.AI || typeof env.AI.run !== "function") {
+        return json({ error: "Brakuje bindingu AI w konfiguracji Cloudflare Workera." }, 503, cors);
+      }
+
       const result = await env.AI.run(MODEL, {
         messages,
         max_tokens: 1000,
