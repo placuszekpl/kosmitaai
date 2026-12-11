@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#09090d"><meta name="description" content="Kosmita AI — Twój asystent AI">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>Kosmita AI</title>
+<style>
+:root{color-scheme:dark;--bg:#09090d;--panel:#17171f;--pink:#ff4fa3;--white:#f7f4f8;--muted:#92909d}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#3b1730 0,transparent 55%),var(--bg);color:var(--white);font:16px system-ui,Segoe UI,sans-serif;min-height:100vh;display:flex;justify-content:center}
+.app{width:min(900px,100%);height:100dvh;display:flex;flex-direction:column;padding:18px}
+header{display:flex;align-items:center;gap:12px;padding:8px 2px 18px;border-bottom:1px solid #292934}
+.logo{width:44px;height:44px;border-radius:15px;background:var(--pink);display:grid;place-items:center;font-size:25px}
+h1{font-size:21px;margin:0} .sub{font-size:10px;letter-spacing:1.6px;color:var(--pink);font-weight:700}
+#chat{flex:1;overflow:auto;display:flex;flex-direction:column;gap:13px;padding:20px 2px}
+.msg{max-width:min(80%,620px);padding:13px 15px;border-radius:18px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.bot{background:var(--panel);align-self:flex-start;border:1px solid #282833}.user{background:#542342;align-self:flex-end}
+form{display:flex;gap:8px;background:var(--panel);padding:8px;border:1px solid #302632;border-radius:22px}
+textarea{flex:1;resize:none;min-height:44px;max-height:140px;background:transparent;border:0;outline:0;color:var(--white);font:inherit;padding:10px}
+button{border:0;border-radius:16px;background:var(--pink);color:white;font-weight:700;padding:0 20px;font-size:15px;cursor:pointer}button:disabled{opacity:.5}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
+.install{margin-left:auto;background:#291527;border:1px solid #75415f;padding:9px 12px;border-radius:12px;font-size:12px}
+</style></head>
+<body><main class="app">
+<header><div class="logo">👽</div><div><h1>Kosmita AI</h1><div class="sub">TWÓJ AI • WEB</div></div><button id="install" class="install" hidden>Zainstaluj</button></header>
+<section id="chat" aria-live="polite"><div class="msg bot">Hej! Jestem Kosmita AI 👽 Napisz, w czym mogę pomóc!</div></section>
+<form id="form"><textarea id="input" rows="1" placeholder="Napisz wiadomość..." aria-label="Wiadomość"></textarea><button id="send">Wyślij</button></form>
+<footer>Kosmita AI • wersja webowa</footer></main>
+<script>
+const chat=document.querySelector('#chat'),form=document.querySelector('#form'),input=document.querySelector('#input'),send=document.querySelector('#send');
+const history=[];
+function bubble(text,who){const el=document.createElement('div');el.className='msg '+who;el.textContent=text;chat.append(el);chat.scrollTop=chat.scrollHeight;return el}
+form.addEventListener('submit',async e=>{e.preventDefault();const text=input.value.trim();if(!text||send.disabled)return;input.value='';bubble(text,'user');history.push({role:'user',parts:[{text}]});send.disabled=true;const pending=bubble('Kosmita myśli…','bot');
+try{const res=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:history})});const data=await res.json();if(!res.ok)throw new Error(data.error||'Błąd serwera');const answer=data.text||'Nie udało się uzyskać odpowiedzi.';pending.textContent=answer;history.push({role:'model',parts:[{text:answer}]});}
+catch(err){pending.textContent='Nie mogę teraz odpowiedzieć: '+err.message;}
+finally{send.disabled=false;input.focus();}
+});
+let deferred;const install=document.querySelector('#install');window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;install.hidden=false});install.addEventListener('click',async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;install.hidden=true});
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js'));
+</script></body></html>
