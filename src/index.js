@@ -50,25 +50,29 @@ export default {
 
       const result = await env.AI.run(MODEL, {
         messages,
-        max_tokens: 1400,
+        max_completion_tokens: 1400,
         temperature: 0.7,
-        reasoning_effort: "low",
-        chat_template_kwargs: { enable_thinking: false }
+        chat_template_kwargs: { enable_thinking: false },
+        response_format: { type: "text" }
       });
 
       const choice = result?.choices?.[0];
       const messageContent = choice?.message?.content;
-      const answer = (
-        typeof result?.response === "string" ? result.response :
-        typeof messageContent === "string" ? messageContent :
-        Array.isArray(messageContent) ? messageContent.map(part => typeof part?.text === "string" ? part.text : "").join("\\n") :
-        typeof choice?.text === "string" ? choice.text :
-        ""
-      ).trim();
+      const candidates = [
+        result?.response,
+        result?.output_text,
+        result?.text,
+        messageContent,
+        Array.isArray(messageContent) ? messageContent.map(part => typeof part?.text === "string" ? part.text : "").join("\\n") : "",
+        choice?.text,
+        result?.result?.response,
+        result?.result?.output_text
+      ];
+      const answer = candidates.find(value => typeof value === "string" && value.trim())?.trim() || "";
       if (!answer) {
         return json({
           error: "Model AI zwrócił pustą odpowiedź.",
-          diagnostic: { resultKeys: result && typeof result === "object" ? Object.keys(result) : [], choiceKeys: choice && typeof choice === "object" ? Object.keys(choice) : [], usage: result?.usage || null }
+          diagnostic: { resultKeys: result && typeof result === "object" ? Object.keys(result) : [], choiceKeys: choice && typeof choice === "object" ? Object.keys(choice) : [], finishReason: choice?.finish_reason || null, usage: result?.usage || null }
         }, 502, cors);
       }
       return json({ text: answer }, 200, cors);
