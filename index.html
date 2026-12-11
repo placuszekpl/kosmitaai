@@ -31,7 +31,7 @@ const chat=document.querySelector('#chat'),form=document.querySelector('#form'),
 const history=[];
 function bubble(text,who){const el=document.createElement('div');el.className='msg '+who;el.textContent=text;chat.append(el);chat.scrollTop=chat.scrollHeight;return el}
 form.addEventListener('submit',async e=>{e.preventDefault();const text=input.value.trim();if(!text||send.disabled)return;input.value='';bubble(text,'user');history.push({role:'user',parts:[{text}]});send.disabled=true;const pending=bubble('Kosmita myśli…','bot');
-try{const res=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:history})});const data=await res.json();if(!res.ok)throw new Error(data.error||'Błąd serwera');const answer=data.text||'Nie udało się uzyskać odpowiedzi.';pending.textContent=answer;history.push({role:'model',parts:[{text:answer}]});}
+try{const res=await fetch('https://kosmitaai.mazurkazimierz17.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:history.slice(-20)})});const data=await res.json();if(!res.ok)throw new Error(data.error||'Błąd serwera');const answer=data.text||'Nie udało się uzyskać odpowiedzi.';pending.textContent=answer;history.push({role:'model',parts:[{text:answer}]});}
 catch(err){pending.textContent='Nie mogę teraz odpowiedzieć: '+err.message;}
 finally{send.disabled=false;input.focus();}
 });
