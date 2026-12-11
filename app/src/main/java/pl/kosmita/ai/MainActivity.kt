@@ -7,22 +7,37 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 
+private const val API_URL = "https://kosmitaai.mazurkazimierz17.workers.dev/"
 private val Bg = Color(0xFF09090D)
 private val Panel = Color(0xFF17171F)
 private val Pink = Color(0xFFFF4FA3)
 private val White = Color(0xFFF7F4F8)
-private data class Message(val text: String, val fromUser: Boolean)
+
+private data class Message(val id: Int, val text: String, val fromUser: Boolean)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -31,12 +46,73 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private suspend fun askKosmita(history: List<Pair<String, String>>): String = withContext(Dispatchers.IO) {
+    val contents = JSONArray()
+    history.takeLast(20).forEach { (role, text) ->
+        contents.put(JSONObject().put("role", role).put("parts", JSONArray().put(JSONObject().put("text", text))))
+    }
+    val payload = JSONObject().put("contents", contents).toString()
+    val connection = (URL(API_URL).openConnection() as HttpURLConnection).apply {
+        requestMethod = "POST"
+        connectTimeout = 20_000
+        readTimeout = 90_000
+        doOutput = true
+        setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        setRequestProperty("Accept", "application/json")
+    }
+    try {
+        connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+        val status = connection.responseCode
+        val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+        val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+        val response = if (responseText.isNotBlank()) JSONObject(responseText) else JSONObject()
+        if (status !in 200..299) {
+            throw IllegalStateException(response.optString("error").ifBlank { "Serwer zwrócił błąd HTTP $status." })
+        }
+        response.optString("text").takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("Serwer AI zwrócił pustą odpowiedź. Spróbuj ponownie.")
+    } finally {
+        connection.disconnect()
+    }
+}
+
 @Composable
 fun KosmitaApp() {
     var draft by remember { mutableStateOf("") }
-    val messages = remember { mutableStateListOf(
-        Message("Hej! Jestem Kosmita AI 👽\nInterfejs jest gotowy. Po podłączeniu bezpiecznego serwera AI będę odpowiadać na Twoje wiadomości.", false)
-    ) }
+    var loading by remember { mutableStateOf(false) }
+    var nextId by remember { mutableIntStateOf(1) }
+    val messages = remember { mutableStateListOf(Message(0, "Hej! Jestem Kosmita AI 👽 Napisz, w czym mogę pomóc!", false)) }
+    val history = remember { mutableStateListOf<Pair<String, String>>() }
+    val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+
+    fun sendMessage() {
+        val text = draft.trim()
+        if (text.isEmpty() || loading) return
+        draft = ""
+        messages.add(Message(nextId++, text, true))
+        history.add("user" to text)
+        loading = true
+        scope.launch {
+            try {
+                val answer = askKosmita(history.toList())
+                history.add("model" to answer)
+                messages.add(Message(nextId++, answer, false))
+            } catch (error: Exception) {
+                val reason = error.message?.takeIf { it.isNotBlank() } ?: "Nie udało się połączyć z serwerem."
+                messages.add(Message(nextId++, "Nie mogę teraz odpowiedzieć: $reason", false))
+                // Remove the failed turn from model context so the user can retry naturally.
+                if (history.isNotEmpty() && history.last().first == "user") history.removeAt(history.lastIndex)
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    LaunchedEffect(messages.size, loading) {
+        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
+    }
+
     Surface(modifier = Modifier.fillMaxSize(), color = Bg) {
         Column(Modifier.fillMaxSize().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 12.dp)) {
@@ -46,24 +122,30 @@ fun KosmitaApp() {
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text("Kosmita AI", color = White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Text("TWÓJ AI • WERSJA 1.0", color = Pink, fontSize = 10.sp, letterSpacing = 1.5.sp)
+                    Text(if (loading) "AI MYŚLI…" else "TWÓJ AI • ONLINE", color = Pink, fontSize = 10.sp, letterSpacing = 1.5.sp)
                 }
             }
             HorizontalDivider(color = Color(0xFF292934))
             LazyColumn(
+                state = listState,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(messages) { msg ->
+                items(messages, key = { it.id }) { msg ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (msg.fromUser) Arrangement.End else Arrangement.Start) {
                         Column(
-                            Modifier.widthIn(max = 300.dp)
+                            Modifier.widthIn(max = 320.dp)
                                 .background(if (msg.fromUser) Color(0xFF542342) else Panel, RoundedCornerShape(18.dp))
                                 .padding(14.dp)
                         ) {
                             Text(msg.text, color = White, fontSize = 15.sp, lineHeight = 21.sp)
                         }
+                    }
+                }
+                if (loading) {
+                    item {
+                        Text("Kosmita myśli…", color = Pink, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
                     }
                 }
             }
@@ -75,28 +157,24 @@ fun KosmitaApp() {
                     value = draft,
                     onValueChange = { draft = it },
                     modifier = Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 12.dp),
-                    textStyle = androidx.compose.ui.text.TextStyle(color = White, fontSize = 15.sp),
-                    cursorBrush = androidx.compose.ui.graphics.SolidColor(Pink),
+                    textStyle = TextStyle(color = White, fontSize = 15.sp),
+                    cursorBrush = SolidColor(Pink),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { sendMessage() }),
                     decorationBox = { inner ->
                         if (draft.isEmpty()) Text("Napisz wiadomość...", color = Color(0xFF888894), fontSize = 15.sp)
                         inner()
                     }
                 )
                 Button(
-                    onClick = {
-                        val value = draft.trim()
-                        if (value.isNotEmpty()) {
-                            messages.add(Message(value, true))
-                            messages.add(Message("Wiadomość została dodana. Po wdrożeniu serwera AI będę mogła odpowiedzieć na nią naprawdę. 💗", false))
-                            draft = ""
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Pink),
+                    onClick = { sendMessage() },
+                    enabled = draft.isNotBlank() && !loading,
+                    colors = ButtonDefaults.buttonColors(containerColor = Pink, disabledContainerColor = Color(0xFF63334D)),
                     shape = RoundedCornerShape(16.dp),
                     contentPadding = PaddingValues(horizontal = 17.dp, vertical = 12.dp)
-                ) { Text("Wyślij", color = Color.White, fontWeight = FontWeight.Bold) }
+                ) { Text(if (loading) "…" else "Wyślij", color = Color.White, fontWeight = FontWeight.Bold) }
             }
-            Text("Kosmita AI • prywatna wersja", color = Color(0xFF777782), fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp))
+            Text("Kosmita AI • Android", color = Color(0xFF777782), fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp))
         }
     }
 }
