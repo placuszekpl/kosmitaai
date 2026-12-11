@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -78,13 +79,44 @@ private suspend fun askKosmita(history: List<Pair<String, String>>): String = wi
 
 @Composable
 fun KosmitaApp() {
+    val context = LocalContext.current
+    val preferences = remember { context.getSharedPreferences("kosmita_ai_chat", android.content.Context.MODE_PRIVATE) }
+    val restoredHistory = remember {
+        runCatching {
+            val array = JSONArray(preferences.getString("conversation", "[]") ?: "[]")
+            (0 until array.length()).mapNotNull { index ->
+                val item = array.optJSONObject(index) ?: return@mapNotNull null
+                val role = item.optString("role")
+                val text = item.optString("text")
+                if ((role == "user" || role == "model") && text.isNotBlank()) role to text else null
+            }.takeLast(200)
+        }.getOrDefault(emptyList())
+    }
     var draft by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
-    var nextId by remember { mutableIntStateOf(1) }
-    val messages = remember { mutableStateListOf(Message(0, "Hej! Jestem Kosmita AI 👽 Napisz, w czym mogę pomóc!", false)) }
-    val history = remember { mutableStateListOf<Pair<String, String>>() }
+    val messages = remember {
+        mutableStateListOf<Message>().apply {
+            if (restoredHistory.isEmpty()) {
+                add(Message(0, "Hej! Jestem Kosmita AI 👽 Napisz, w czym mogę pomóc!", false))
+            } else {
+                restoredHistory.forEachIndexed { index, entry ->
+                    add(Message(index + 1, entry.second, entry.first == "user"))
+                }
+            }
+        }
+    }
+    val history = remember { mutableStateListOf<Pair<String, String>>().apply { addAll(restoredHistory) } }
+    var nextId by remember { mutableIntStateOf(messages.size) }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+
+    fun saveHistory() {
+        val array = JSONArray()
+        history.takeLast(200).forEach { (role, text) ->
+            array.put(JSONObject().put("role", role).put("text", text))
+        }
+        preferences.edit().putString("conversation", array.toString()).apply()
+    }
 
     fun sendMessage() {
         val text = draft.trim()
@@ -92,17 +124,20 @@ fun KosmitaApp() {
         draft = ""
         messages.add(Message(nextId++, text, true))
         history.add("user" to text)
+        saveHistory()
         loading = true
         scope.launch {
             try {
                 val answer = askKosmita(history.toList())
                 history.add("model" to answer)
                 messages.add(Message(nextId++, answer, false))
+                saveHistory()
             } catch (error: Exception) {
                 val reason = error.message?.takeIf { it.isNotBlank() } ?: "Nie udało się połączyć z serwerem."
                 messages.add(Message(nextId++, "Nie mogę teraz odpowiedzieć: $reason", false))
                 // Remove the failed turn from model context so the user can retry naturally.
                 if (history.isNotEmpty() && history.last().first == "user") history.removeAt(history.lastIndex)
+                saveHistory()
             } finally {
                 loading = false
             }
