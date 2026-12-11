@@ -6,7 +6,7 @@ on:
     branches: [ "main" ]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -19,13 +19,25 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: Set up Gradle
+      - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
       - name: Build APK
         run: gradle --no-daemon assembleDebug
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: KosmitaAI-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+      - name: Publish direct APK download
+        if: success() && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-apk
+          name: Kosmita AI – latest APK
+          body: "Najnowsza wersja testowa Kosmita AI. Pobierz plik app-debug.apk i otwórz go na Androidzie."
+          make_latest: true
+          files: app/build/outputs/apk/debug/app-debug.apk
+          overwrite_files: true
