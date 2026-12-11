@@ -2,9 +2,9 @@ const MODEL = "@cf/zai-org/glm-4.7-flash";
 const ALLOWED_ORIGIN = /^https:\/\/(?:[a-z0-9-]+\.)*vercel\.app$/i;
 
 function corsHeaders(origin) {
-  const allowed = origin && (ALLOWED_ORIGIN.test(origin) || origin === "http://localhost:3000");
+  const allowed = !origin || ALLOWED_ORIGIN.test(origin) || origin === "http://localhost:3000";
   return {
-    "Access-Control-Allow-Origin": allowed ? origin : "null",
+    "Access-Control-Allow-Origin": !origin ? "*" : (allowed ? origin : "null"),
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     "Vary": "Origin"
