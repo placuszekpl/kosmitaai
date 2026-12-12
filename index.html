@@ -1,54 +1,190 @@
 <!doctype html>
 <html lang="pl">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#09090d"><meta name="description" content="Kosmita AI — Twój asystent AI">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111019">
+<meta name="description" content="KosmitaAI — Twój osobisty asystent AI">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
-<title>Kosmita AI</title>
+<title>KosmitaAI</title>
 <style>
-:root{color-scheme:dark;--bg:#09090d;--panel:#17171f;--pink:#ff4fa3;--white:#f7f4f8;--muted:#92909d}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#3b1730 0,transparent 55%),var(--bg);color:var(--white);font:16px system-ui,Segoe UI,sans-serif;min-height:100vh;display:flex;justify-content:center}
-.app{width:min(900px,100%);height:100dvh;display:flex;flex-direction:column;padding:18px}
-header{display:flex;align-items:center;gap:12px;padding:8px 2px 18px;border-bottom:1px solid #292934}
-.logo{width:44px;height:44px;border-radius:15px;background:var(--pink);display:grid;place-items:center;font-size:25px}
-h1{font-size:21px;margin:0} .sub{font-size:10px;letter-spacing:1.6px;color:var(--pink);font-weight:700}
-#chat{flex:1;overflow:auto;display:flex;flex-direction:column;gap:13px;padding:20px 2px}
-.msg{max-width:min(80%,620px);padding:13px 15px;border-radius:18px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
-.bot{background:var(--panel);align-self:flex-start;border:1px solid #282833}.user{background:#542342;align-self:flex-end}
-form{display:flex;gap:8px;background:var(--panel);padding:8px;border:1px solid #302632;border-radius:22px}
-textarea{flex:1;resize:none;min-height:44px;max-height:140px;background:transparent;border:0;outline:0;color:var(--white);font:inherit;padding:10px}
-button{border:0;border-radius:16px;background:var(--pink);color:white;font-weight:700;padding:0 20px;font-size:15px;cursor:pointer}button:disabled{opacity:.5}
-footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
-.install{margin-left:auto;background:#291527;border:1px solid #75415f;padding:9px 12px;border-radius:12px;font-size:12px}
-</style></head>
-<body><main class="app">
-<header><div class="logo">👽</div><div><h1>Kosmita AI</h1><div class="sub">TWÓJ AI • WEB</div></div><button id="install" class="install" hidden>Zainstaluj</button></header>
-<section id="chat" aria-live="polite"><div class="msg bot">Hej! Jestem Kosmita AI 👽 Napisz, w czym mogę pomóc!</div></section>
-<form id="form"><textarea id="input" rows="1" placeholder="Napisz wiadomość..." aria-label="Wiadomość"></textarea><button id="send">Wyślij</button></form>
-<footer>Kosmita AI • wersja webowa</footer></main>
+:root{color-scheme:dark;--bg:#111019;--panel:#191723;--sidebar:#171520;--purple:#8957e5;--light:#c5a5ff;--white:#f4f0fa;--muted:#9992a9;--line:#302a3b;--user:#302644;--green:#83dba9;--red:#ff8888}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--white);font:14px "Segoe UI",system-ui,sans-serif;min-height:100vh}
+button,textarea{font:inherit}
+.app{min-height:100vh;display:flex}
+.sidebar{width:238px;flex:0 0 238px;background:var(--sidebar);padding:26px 14px 18px;display:flex;flex-direction:column;border-right:1px solid #211e2b}
+.brand{font-size:19px;font-weight:800;letter-spacing:.3px;color:var(--light);padding:0 9px 28px}
+.brand-mark{color:#e2caff;margin-right:8px}
+.new-chat{border:1px solid #493664;background:#302644;color:var(--white);border-radius:11px;padding:13px 14px;text-align:left;font-weight:700;cursor:pointer;transition:.15s}
+.new-chat:hover{background:#493664}
+.section-label{font-size:10px;font-weight:800;letter-spacing:1.4px;color:var(--muted);padding:28px 10px 10px}
+.nav-item{color:#d0c9dc;padding:11px 12px;border-radius:9px;cursor:pointer}
+.nav-item.active,.nav-item:hover{background:#24202f;color:var(--light)}
+.history-list{overflow:auto;max-height:34vh}
+.history-item{display:flex;gap:8px;align-items:center;padding:9px 10px;border-radius:8px;color:#c9c2d3;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.history-item:hover,.history-item.active{background:#24202f;color:var(--white)}
+.history-item span{overflow:hidden;text-overflow:ellipsis}
+.sidebar-bottom{margin-top:auto;border-top:1px solid var(--line);padding:17px 9px 0;color:var(--muted);font-size:11px;line-height:1.6}
+.sidebar-bottom strong{display:block;color:var(--light);font-size:12px;margin-top:5px}
+.main{min-width:0;flex:1;display:flex;flex-direction:column;height:100vh}
+.topbar{height:66px;flex:0 0 66px;background:var(--panel);border-bottom:1px solid #24202f;display:flex;align-items:center;padding:0 25px;gap:14px}
+.mobile-menu{display:none}
+.top-title{font-size:16px;font-weight:750}
+.status{margin-left:auto;color:var(--muted);font-size:11px}
+.status.good{color:var(--green)}.status.bad{color:var(--red)}.status.busy{color:var(--light)}
+.chat-wrap{flex:1;min-height:0;overflow:auto;scrollbar-color:#40364e transparent}
+.messages{width:min(920px,100%);margin:0 auto;padding:24px 28px 30px;display:flex;flex-direction:column;gap:18px}
+.welcome{margin:auto;text-align:center;padding:70px 20px 50px}
+.welcome-mark{font-size:48px;color:var(--light);margin-bottom:12px}
+.welcome h1{font-size:27px;margin:0 0 9px}
+.welcome p{color:var(--muted);margin:0;font-size:13px}
+.message{display:flex;width:100%;animation:appear .16s ease-out}
+.message.user{justify-content:flex-end}
+.bubble{max-width:min(78%,680px);padding:14px 17px;border-radius:15px;line-height:1.58;white-space:pre-wrap;overflow-wrap:anywhere}
+.user .bubble{background:var(--user);border:1px solid #49365f}
+.assistant .bubble{background:var(--panel);border:1px solid #292533}
+.sender{display:block;font-size:10px;font-weight:800;letter-spacing:.5px;color:var(--light);margin-bottom:7px}
+.message-text{font-size:13px}
+.composer-area{padding:14px 28px 20px;background:linear-gradient(transparent,var(--bg) 15%)}
+.composer{width:min(920px,100%);margin:auto}
+.input-box{display:flex;align-items:flex-end;gap:10px;background:#252130;border:1px solid #49365f;border-radius:14px;padding:8px 9px 8px 16px}
+textarea{flex:1;resize:none;max-height:180px;min-height:42px;background:transparent;border:0;outline:0;color:var(--white);padding:10px 0;line-height:1.45}
+textarea::placeholder{color:#888194}
+.send{width:43px;height:43px;flex:0 0 43px;border:0;border-radius:11px;background:var(--purple);color:white;font-size:19px;font-weight:800;cursor:pointer}
+.send:hover{background:#a77bf2}.send:disabled{opacity:.5;cursor:default}
+.disclaimer{text-align:center;color:#777184;font-size:10px;padding-top:10px}
+.icon-btn{border:0;background:transparent;color:var(--muted);cursor:pointer;padding:7px;border-radius:8px}
+.icon-btn:hover{background:#282333;color:var(--white)}
+@keyframes appear{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:700px){.sidebar{position:fixed;z-index:5;inset:0 auto 0 0;transform:translateX(-100%);transition:transform .2s;box-shadow:15px 0 45px #0008}.sidebar.open{transform:translateX(0)}.mobile-menu{display:block}.main{height:100dvh}.topbar{padding:0 14px}.messages{padding:18px 14px 24px}.bubble{max-width:90%}.composer-area{padding:10px 12px 14px}.welcome{padding:55px 12px}.welcome h1{font-size:22px}.status{font-size:10px}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar" id="sidebar">
+  <div class="brand"><span class="brand-mark">✦</span>KOSMITAAI</div>
+  <button class="new-chat" id="newChat">＋ &nbsp;Nowa rozmowa</button>
+  <div class="section-label">MENU</div>
+  <div class="nav-item active" id="assistantNav">◈ &nbsp;Asystent AI</div>
+  <div class="nav-item" id="historyNav">◷ &nbsp;Historia rozmów</div>
+  <div class="section-label">OSTATNIE ROZMOWY</div>
+  <div class="history-list" id="historyList"></div>
+  <div class="sidebar-bottom">TWÓJ ASYSTENT<strong>✦ KosmitaAI</strong><span>Połączono z istniejącym silnikiem AI</span></div>
+</aside>
+<main class="main">
+  <header class="topbar">
+    <button class="icon-btn mobile-menu" id="menuBtn" aria-label="Otwórz menu">☰</button>
+    <div class="top-title">Asystent AI</div>
+    <div class="status" id="status">● Gotowy do rozmowy</div>
+  </header>
+  <section class="chat-wrap" id="chatWrap">
+    <div class="messages" id="messages">
+      <div class="welcome" id="welcome">
+        <div class="welcome-mark">✦</div>
+        <h1>Cześć! Jestem KosmitaAI</h1>
+        <p>Twój osobisty asystent. W czym mogę Ci pomóc?</p>
+      </div>
+    </div>
+  </section>
+  <div class="composer-area">
+    <div class="composer">
+      <form class="input-box" id="form">
+        <textarea id="input" rows="1" placeholder="Napisz wiadomość..." aria-label="Napisz wiadomość"></textarea>
+        <button class="send" id="send" type="submit" aria-label="Wyślij wiadomość">➤</button>
+      </form>
+      <div class="disclaimer">KosmitaAI może popełniać błędy. Sprawdzaj ważne informacje.</div>
+    </div>
+  </div>
+</main>
+</div>
 <script>
-const chat=document.querySelector('#chat'),form=document.querySelector('#form'),input=document.querySelector('#input'),send=document.querySelector('#send');
-const STORAGE_KEY='kosmitaai_chat_v1';
-let history=[];
-function saveHistory(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(history));}catch(e){console.warn('Nie udało się zapisać historii',e);}}
-function bubble(text,who){const el=document.createElement('div');el.className='msg '+who;el.textContent=text;chat.append(el);chat.scrollTop=chat.scrollHeight;return el}
-function restoreHistory(){
-  try{
-    const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');
-    if(Array.isArray(saved)) history=saved.filter(m=>m&&['user','model'].includes(m.role)&&Array.isArray(m.parts)&&m.parts[0]&&typeof m.parts[0].text==='string').slice(-200);
-  }catch(e){history=[];}
-  if(history.length){
-    chat.innerHTML='';
-    history.forEach(m=>bubble(m.parts[0].text,m.role==='user'?'user':'bot'));
-  }
+const API_URL='https://kosmitaai.mazurkazimierz17.workers.dev';
+const STORAGE_KEY='kosmitaai_conversations_v2';
+const messagesEl=document.querySelector('#messages');
+const chatWrap=document.querySelector('#chatWrap');
+const input=document.querySelector('#input');
+const send=document.querySelector('#send');
+const statusEl=document.querySelector('#status');
+const historyList=document.querySelector('#historyList');
+const sidebar=document.querySelector('#sidebar');
+let conversations=[];
+let activeId=null;
+let busy=false;
+function makeId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+function save(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(conversations))}catch(e){setStatus('Nie udało się zapisać historii','bad')}}
+function setStatus(text,kind=''){statusEl.textContent='● '+text;statusEl.className='status '+kind}
+function current(){return conversations.find(c=>c.id===activeId)}
+function titleFor(text){return text.trim().replace(/\s+/g,' ').slice(0,34)||'Nowa rozmowa'}
+function renderHistory(){
+ historyList.innerHTML='';
+ conversations.slice().reverse().forEach(c=>{
+  const item=document.createElement('div');item.className='history-item'+(c.id===activeId?' active':'');
+  const icon=document.createElement('b');icon.textContent='◦';
+  const label=document.createElement('span');label.textContent=c.title;
+  item.append(icon,label);item.title=c.title;item.addEventListener('click',()=>openConversation(c.id));historyList.append(item);
+ });
 }
-restoreHistory();
-form.addEventListener('submit',async e=>{e.preventDefault();const text=input.value.trim();if(!text||send.disabled)return;input.value='';bubble(text,'user');history.push({role:'user',parts:[{text}]});history=history.slice(-200);saveHistory();send.disabled=true;const pending=bubble('Kosmita myśli…','bot');
-try{const res=await fetch('https://kosmitaai.mazurkazimierz17.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:history.slice(-20)})});const data=await res.json();if(!res.ok)throw new Error(data.error||'Błąd serwera');const answer=data.text||'Nie udało się uzyskać odpowiedzi.';pending.textContent=answer;history.push({role:'model',parts:[{text:answer}]});history=history.slice(-200);saveHistory();}
-catch(err){pending.textContent='Nie mogę teraz odpowiedzieć: '+err.message;}
-finally{send.disabled=false;input.focus();}
-});
-let deferred;const install=document.querySelector('#install');window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;install.hidden=false});install.addEventListener('click',async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;install.hidden=true});
-if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js'));
-</script></body></html>
+function renderWelcome(){
+ messagesEl.innerHTML='';
+ const welcome=document.createElement('div');welcome.className='welcome';
+ const mark=document.createElement('div');mark.className='welcome-mark';mark.textContent='✦';
+ const h=document.createElement('h1');h.textContent='Cześć! Jestem KosmitaAI';
+ const p=document.createElement('p');p.textContent='Twój osobisty asystent. W czym mogę Ci pomóc?';
+ welcome.append(mark,h,p);messagesEl.append(welcome);
+}
+function addBubble(text,role){
+ const row=document.createElement('div');row.className='message '+(role==='user'?'user':'assistant');
+ const bubble=document.createElement('div');bubble.className='bubble';
+ const sender=document.createElement('span');sender.className='sender';sender.textContent=role==='user'?'TY':'✦ KOSMITAAI';
+ const body=document.createElement('div');body.className='message-text';body.textContent=text;
+ bubble.append(sender,body);row.append(bubble);messagesEl.append(row);chatWrap.scrollTop=chatWrap.scrollHeight;return body;
+}
+function renderConversation(){
+ renderWelcome();
+ const c=current();if(!c||!c.contents.length)return;
+ messagesEl.innerHTML='';
+ c.contents.forEach(m=>addBubble(m.parts?.map(p=>p.text||'').join('\n')||'',m.role==='user'?'user':'assistant'));
+ chatWrap.scrollTop=chatWrap.scrollHeight;
+}
+function newChat(){
+ if(busy)return;
+ activeId=makeId();conversations.push({id:activeId,title:'Nowa rozmowa',contents:[],updated:Date.now()});
+ save();renderHistory();renderWelcome();setStatus('Gotowy do rozmowy');input.focus();sidebar.classList.remove('open');
+}
+function openConversation(id){if(busy)return;activeId=id;renderHistory();renderConversation();sidebar.classList.remove('open');setStatus('Historia rozmowy')}
+function restore(){
+ try{const parsed=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');if(Array.isArray(parsed))conversations=parsed.filter(c=>c&&typeof c.id==='string'&&Array.isArray(c.contents)).slice(-80)}catch(e){conversations=[]}
+ if(conversations.length){conversations.sort((a,b)=>(a.updated||0)-(b.updated||0));activeId=conversations[conversations.length-1].id;renderConversation()}else newChat();
+ renderHistory();
+}
+function setBusy(value){busy=value;send.disabled=value;input.disabled=value}
+async function sendMessage(event){
+ event?.preventDefault();const text=input.value.trim();if(!text||busy)return;
+ let c=current();if(!c){newChat();c=current()}
+ input.value='';input.style.height='auto';
+ if(!c.contents.length)c.title=titleFor(text);
+ c.contents.push({role:'user',parts:[{text}]});c.contents=c.contents.slice(-20);c.updated=Date.now();save();renderHistory();addBubble(text,'user');
+ setBusy(true);setStatus('KosmitaAI przygotowuje odpowiedź…','busy');const pending=addBubble('✦ Myślę…','assistant');
+ try{
+  const response=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:c.contents})});
+  let data={};try{data=await response.json()}catch(e){}
+  if(!response.ok)throw new Error(data.error||'Błąd serwera ('+response.status+')');
+  const answer=typeof data.text==='string'&&data.text.trim()?data.text.trim():'Model AI zwrócił pustą odpowiedź.';
+  pending.textContent=answer;c.contents.push({role:'model',parts:[{text:answer}]});c.contents=c.contents.slice(-20);c.updated=Date.now();save();renderHistory();setStatus('Gotowy do rozmowy','good');
+ }catch(error){pending.textContent='Nie mogę teraz odpowiedzieć: '+(error.message||'Nieznany błąd');setStatus('Wystąpił błąd','bad')}
+ finally{setBusy(false);input.focus();chatWrap.scrollTop=chatWrap.scrollHeight}
+}
+document.querySelector('#form').addEventListener('submit',sendMessage);
+document.querySelector('#newChat').addEventListener('click',newChat);
+document.querySelector('#assistantNav').addEventListener('click',()=>{if(!busy){renderConversation();sidebar.classList.remove('open')}});
+document.querySelector('#historyNav').addEventListener('click',()=>{historyList.scrollIntoView({behavior:'smooth',block:'nearest'});sidebar.classList.remove('open')});
+document.querySelector('#menuBtn').addEventListener('click',()=>sidebar.classList.toggle('open'));
+input.addEventListener('input',()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,180)+'px'});
+input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage()}});
+restore();
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
