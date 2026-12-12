@@ -102,7 +102,8 @@ private suspend fun getGoogleIdToken(activity: Activity): String {
     } catch (e: androidx.credentials.exceptions.GetCredentialCancellationException) {
         throw e
     } catch (_: androidx.credentials.exceptions.GetCredentialException) {
-        val fallbackOption = GetGoogleIdOption.Builder(GOOGLE_WEB_CLIENT_ID)
+        val fallbackOption = GetGoogleIdOption.Builder()
+            .setServerClientId(GOOGLE_WEB_CLIENT_ID)
             .setFilterByAuthorizedAccounts(false)
             .setAutoSelectEnabled(false)
             .build()
