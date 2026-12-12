@@ -33,10 +33,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 private const val API_URL = "https://kosmitaai.mazurkazimierz17.workers.dev/"
-private val Bg = Color(0xFF09090D)
-private val Panel = Color(0xFF17171F)
-private val Pink = Color(0xFFFF4FA3)
-private val White = Color(0xFFF7F4F8)
+private val Bg = Color(0xFF111019)
+private val Panel = Color(0xFF191723)
+private val Pink = Color(0xFF8957E5)
+private val White = Color(0xFFF4F0FA)
 
 private data class Message(val id: Int, val text: String, val fromUser: Boolean)
 
@@ -156,8 +156,8 @@ fun KosmitaApp() {
                 }
                 Spacer(Modifier.width(12.dp))
                 Column {
-                    Text("Kosmita AI", color = White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Text(if (loading) "AI MYŚLI…" else "TWÓJ AI • ONLINE", color = Pink, fontSize = 10.sp, letterSpacing = 1.5.sp)
+                    Text("KosmitaAI", color = White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text(if (loading) "KOSMITAAI MYŚLI…" else "TWÓJ ASYSTENT AI", color = Pink, fontSize = 10.sp, letterSpacing = 1.5.sp)
                 }
             }
             HorizontalDivider(color = Color(0xFF292934))
@@ -171,7 +171,7 @@ fun KosmitaApp() {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (msg.fromUser) Arrangement.End else Arrangement.Start) {
                         Column(
                             Modifier.widthIn(max = 320.dp)
-                                .background(if (msg.fromUser) Color(0xFF542342) else Panel, RoundedCornerShape(18.dp))
+                                .background(if (msg.fromUser) Color(0xFF302644) else Panel, RoundedCornerShape(18.dp))
                                 .padding(14.dp)
                         ) {
                             Text(msg.text, color = White, fontSize = 15.sp, lineHeight = 21.sp)
@@ -209,7 +209,7 @@ fun KosmitaApp() {
                     contentPadding = PaddingValues(horizontal = 17.dp, vertical = 12.dp)
                 ) { Text(if (loading) "…" else "Wyślij", color = Color.White, fontWeight = FontWeight.Bold) }
             }
-            Text("Kosmita AI • Android", color = Color(0xFF777782), fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp))
+            Text("KosmitaAI • Android", color = Color(0xFF777184), fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp))
         }
     }
 }
