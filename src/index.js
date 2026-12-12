@@ -26,6 +26,17 @@ async function passwordHash(password, salt) {
   return b64(bits);
 }
 function randomToken() { const bytes = crypto.getRandomValues(new Uint8Array(32)); return b64(bytes); }
+
+async function ensureSchema(env) {
+  await env.DB.batch([
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE, password_hash TEXT NOT NULL, password_salt TEXT NOT NULL, created_at INTEGER NOT NULL)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS sessions_expiry_idx ON sessions(expires_at)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS conversations (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, title TEXT NOT NULL, contents TEXT NOT NULL, updated INTEGER NOT NULL)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS conversations_user_updated_idx ON conversations(user_id, updated DESC)")
+  ]);
+}
+
 async function userFromRequest(request, env) {
   const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!token) return null;
@@ -93,6 +104,7 @@ export default {
     if(cors["Access-Control-Allow-Origin"]==="null") return json({error:"Niedozwolone źródło żądania."},403,cors);
     const url=new URL(request.url);
     try {
+      if (env.DB) await ensureSchema(env);
       if(url.pathname.startsWith("/auth/")) { const r=await authRoutes(request,env,url); if(r) return new Response(r.body,{status:r.status,headers:{...Object.fromEntries(r.headers),...cors}}); }
       if(url.pathname==="/conversations") { const r=await conversationRoutes(request,env); return new Response(r.body,{status:r.status,headers:{...Object.fromEntries(r.headers),...cors}}); }
       if(request.method!=="POST") return json({error:"Dozwolone jest tylko POST."},405,cors);
