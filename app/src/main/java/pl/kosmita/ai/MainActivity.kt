@@ -89,19 +89,9 @@ private suspend fun getGoogleIdToken(activity: Activity): String {
         throw IllegalStateException("Google nie zwrócił tokenu logowania. Spróbuj ponownie.")
     }
 
-    // First use Google's dedicated sign-in button flow. If the provider reports
-    // an account reauthentication failure, retry with the standard account picker.
-    try {
-        val signInOption = com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption.Builder(
-            GOOGLE_WEB_CLIENT_ID
-        ).build()
-        val signInRequest = GetCredentialRequest.Builder()
-            .addCredentialOption(signInOption)
-            .build()
-        return extractToken(manager.getCredential(context = activity, request = signInRequest).credential)
-    } catch (e: androidx.credentials.exceptions.GetCredentialCancellationException) {
-        throw e
-    } catch (_: androidx.credentials.exceptions.GetCredentialException) {
+    // If Google reports an account reauthentication failure ([16]), retry
+    // with the standard account picker. A normal user cancellation is preserved.
+    suspend fun tryFallback(): String {
         val fallbackOption = GetGoogleIdOption.Builder()
             .setServerClientId(GOOGLE_WEB_CLIENT_ID)
             .setFilterByAuthorizedAccounts(false)
@@ -111,6 +101,23 @@ private suspend fun getGoogleIdToken(activity: Activity): String {
             .addCredentialOption(fallbackOption)
             .build()
         return extractToken(manager.getCredential(context = activity, request = fallbackRequest).credential)
+    }
+
+    try {
+        val signInOption = com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption.Builder(
+            GOOGLE_WEB_CLIENT_ID
+        ).build()
+        val signInRequest = GetCredentialRequest.Builder()
+            .addCredentialOption(signInOption)
+            .build()
+        return extractToken(manager.getCredential(context = activity, request = signInRequest).credential)
+    } catch (e: androidx.credentials.exceptions.GetCredentialCancellationException) {
+        if (e.message?.contains("Account reauth failed", ignoreCase = true) == true) {
+            return tryFallback()
+        }
+        throw e
+    } catch (_: androidx.credentials.exceptions.GetCredentialException) {
+        return tryFallback()
     }
 }
 
