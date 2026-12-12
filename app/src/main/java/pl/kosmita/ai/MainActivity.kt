@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -39,6 +40,7 @@ private val Pink = Color(0xFF8957E5)
 private val White = Color(0xFFF4F0FA)
 
 private data class Message(val id: Int, val text: String, val fromUser: Boolean)
+private data class ChatRecord(val id: String, val title: String, val history: List<Pair<String, String>>)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -77,45 +79,87 @@ private suspend fun askKosmita(history: List<Pair<String, String>>): String = wi
     }
 }
 
+private fun readChats(preferences: android.content.SharedPreferences): List<ChatRecord> {
+    return runCatching {
+        val saved = JSONArray(preferences.getString("chats_v1", "[]") ?: "[]")
+        val parsed = (0 until saved.length()).mapNotNull { i ->
+            val item = saved.optJSONObject(i) ?: return@mapNotNull null
+            val entries = item.optJSONArray("history") ?: JSONArray()
+            val history = (0 until entries.length()).mapNotNull { j ->
+                val row = entries.optJSONObject(j) ?: return@mapNotNull null
+                val role = row.optString("role")
+                val text = row.optString("text")
+                if ((role == "user" || role == "model") && text.isNotBlank()) role to text else null
+            }
+            val id = item.optString("id")
+            if (id.isBlank()) null else ChatRecord(id, item.optString("title").ifBlank { "Nowa rozmowa" }, history)
+        }
+        if (parsed.isNotEmpty()) parsed
+        else {
+            val old = JSONArray(preferences.getString("conversation", "[]") ?: "[]")
+            val history = (0 until old.length()).mapNotNull { i ->
+                val row = old.optJSONObject(i) ?: return@mapNotNull null
+                val role = row.optString("role")
+                val text = row.optString("text")
+                if ((role == "user" || role == "model") && text.isNotBlank()) role to text else null
+            }
+            if (history.isEmpty()) emptyList() else listOf(ChatRecord("migrated", history.firstOrNull { it.first == "user" }?.second?.take(36) ?: "Poprzednia rozmowa", history))
+        }
+    }.getOrDefault(emptyList())
+}
+
 @Composable
 fun KosmitaApp() {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("kosmita_ai_chat", android.content.Context.MODE_PRIVATE) }
-    val restoredHistory = remember {
-        runCatching {
-            val array = JSONArray(preferences.getString("conversation", "[]") ?: "[]")
-            (0 until array.length()).mapNotNull { index ->
-                val item = array.optJSONObject(index) ?: return@mapNotNull null
-                val role = item.optString("role")
-                val text = item.optString("text")
-                if ((role == "user" || role == "model") && text.isNotBlank()) role to text else null
-            }.takeLast(200)
-        }.getOrDefault(emptyList())
-    }
+    val chats = remember { mutableStateListOf<ChatRecord>().apply { addAll(readChats(preferences)) } }
+    if (chats.isEmpty()) chats.add(ChatRecord("chat-" + System.currentTimeMillis(), "Nowa rozmowa", emptyList()))
+    var activeId by remember { mutableStateOf(chats.first().id) }
+    var showHistory by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
-    val messages = remember {
+    val activeChat = chats.firstOrNull { it.id == activeId } ?: chats.first()
+    val history = remember(activeId) { mutableStateListOf<Pair<String, String>>().apply { addAll(activeChat.history) } }
+    val messages = remember(activeId) {
         mutableStateListOf<Message>().apply {
-            if (restoredHistory.isEmpty()) {
-                add(Message(0, "Hej! Jestem Kosmita AI 👽 Napisz, w czym mogę pomóc!", false))
-            } else {
-                restoredHistory.forEachIndexed { index, entry ->
-                    add(Message(index + 1, entry.second, entry.first == "user"))
-                }
-            }
+            if (activeChat.history.isEmpty()) add(Message(0, "Hej! Jestem Kosmita AI 👽 Napisz, w czym mogę pomóc!", false))
+            else activeChat.history.forEachIndexed { index, entry -> add(Message(index + 1, entry.second, entry.first == "user")) }
         }
     }
-    val history = remember { mutableStateListOf<Pair<String, String>>().apply { addAll(restoredHistory) } }
-    var nextId by remember { mutableIntStateOf(messages.size) }
+    var nextId by remember(activeId) { mutableIntStateOf(messages.size + 1) }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
-    fun saveHistory() {
-        val array = JSONArray()
-        history.takeLast(200).forEach { (role, text) ->
-            array.put(JSONObject().put("role", role).put("text", text))
+    fun persist() {
+        val current = chats.indexOfFirst { it.id == activeId }
+        if (current >= 0) {
+            val firstQuestion = history.firstOrNull { it.first == "user" }?.second
+            val title = firstQuestion?.take(36)?.ifBlank { "Nowa rozmowa" } ?: "Nowa rozmowa"
+            chats[current] = ChatRecord(activeId, title, history.toList())
         }
-        preferences.edit().putString("conversation", array.toString()).apply()
+        val array = JSONArray()
+        chats.forEach { chat ->
+            val rows = JSONArray()
+            chat.history.takeLast(200).forEach { (role, text) -> rows.put(JSONObject().put("role", role).put("text", text)) }
+            array.put(JSONObject().put("id", chat.id).put("title", chat.title).put("history", rows))
+        }
+        preferences.edit().putString("chats_v1", array.toString()).apply()
+    }
+
+    fun openChat(id: String) {
+        persist()
+        activeId = id
+        showHistory = false
+        draft = ""
+    }
+
+    fun newChat() {
+        persist()
+        val id = "chat-" + System.currentTimeMillis()
+        chats.add(0, ChatRecord(id, "Nowa rozmowa", emptyList()))
+        activeId = id
+        showHistory = false
+        draft = ""
     }
 
     fun sendMessage() {
@@ -124,20 +168,19 @@ fun KosmitaApp() {
         draft = ""
         messages.add(Message(nextId++, text, true))
         history.add("user" to text)
-        saveHistory()
+        persist()
         loading = true
         scope.launch {
             try {
                 val answer = askKosmita(history.toList())
                 history.add("model" to answer)
                 messages.add(Message(nextId++, answer, false))
-                saveHistory()
+                persist()
             } catch (error: Exception) {
                 val reason = error.message?.takeIf { it.isNotBlank() } ?: "Nie udało się połączyć z serwerem."
                 messages.add(Message(nextId++, "Nie mogę teraz odpowiedzieć: $reason", false))
-                // Remove the failed turn from model context so the user can retry naturally.
                 if (history.isNotEmpty() && history.last().first == "user") history.removeAt(history.lastIndex)
-                saveHistory()
+                persist()
             } finally {
                 loading = false
             }
@@ -150,15 +193,17 @@ fun KosmitaApp() {
 
     Surface(modifier = Modifier.fillMaxSize(), color = Bg) {
         Column(Modifier.fillMaxSize().padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
                 Box(Modifier.size(42.dp).background(Pink, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
                     Text("👽", fontSize = 23.sp)
                 }
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text("KosmitaAI", color = White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("KosmitaAI", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                     Text(if (loading) "KOSMITAAI MYŚLI…" else "TWÓJ ASYSTENT AI", color = Pink, fontSize = 10.sp, letterSpacing = 1.5.sp)
                 }
+                TextButton(onClick = { showHistory = true }) { Text("Historia", color = White) }
+                TextButton(onClick = { newChat() }) { Text("+ Nowy", color = Pink) }
             }
             HorizontalDivider(color = Color(0xFF292934))
             LazyColumn(
@@ -178,11 +223,7 @@ fun KosmitaApp() {
                         }
                     }
                 }
-                if (loading) {
-                    item {
-                        Text("Kosmita myśli…", color = Pink, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
-                    }
-                }
+                if (loading) item { Text("Kosmita myśli…", color = Pink, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp)) }
             }
             Row(
                 Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(22.dp)).padding(8.dp),
@@ -209,7 +250,34 @@ fun KosmitaApp() {
                     contentPadding = PaddingValues(horizontal = 17.dp, vertical = 12.dp)
                 ) { Text(if (loading) "…" else "Wyślij", color = Color.White, fontWeight = FontWeight.Bold) }
             }
-            Text("KosmitaAI • Android", color = Color(0xFF777184), fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp))
+            Text("Rozmowy zapisują się automatycznie na tym urządzeniu", color = Color(0xFF777184), fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp))
         }
+    }
+
+    if (showHistory) {
+        AlertDialog(
+            onDismissRequest = { showHistory = false },
+            containerColor = Panel,
+            title = { Text("Zapisane rozmowy", color = White, fontWeight = FontWeight.Bold) },
+            text = {
+                if (chats.isEmpty()) Text("Nie masz jeszcze zapisanych rozmów.", color = White)
+                else LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                    items(chats.toList(), key = { it.id }) { chat ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { openChat(chat.id) }.padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(chat.title, color = White, fontWeight = FontWeight.Medium, maxLines = 1)
+                                Text("${chat.history.size / 2} wiadomości", color = Color(0xFFAAA3B5), fontSize = 11.sp)
+                            }
+                            if (chat.id == activeId) Text("●", color = Pink)
+                        }
+                        HorizontalDivider(color = Color(0xFF393342))
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showHistory = false }) { Text("Zamknij", color = Pink) } }
+        )
     }
 }
