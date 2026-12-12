@@ -1,11 +1,11 @@
 {
-  "name": "Kosmita AI",
-  "short_name": "Kosmita AI",
+  "name": "KosmitaAI",
+  "short_name": "KosmitaAI",
   "description": "Twój asystent AI",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#09090d",
-  "theme_color": "#09090d",
+  "background_color": "#111019",
+  "theme_color": "#111019",
   "icons": [
     {
       "src": "/icon.svg",
