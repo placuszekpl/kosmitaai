@@ -29,12 +29,14 @@ function randomToken() { const bytes = crypto.getRandomValues(new Uint8Array(32)
 
 async function ensureSchema(env) {
   await env.DB.batch([
-    env.DB.prepare("CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE, password_hash TEXT NOT NULL, password_salt TEXT NOT NULL, created_at INTEGER NOT NULL)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE, password_hash TEXT NOT NULL, password_salt TEXT NOT NULL, created_at INTEGER NOT NULL, email TEXT)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS sessions_expiry_idx ON sessions(expires_at)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS conversations (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, title TEXT NOT NULL, contents TEXT NOT NULL, updated INTEGER NOT NULL)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS conversations_user_updated_idx ON conversations(user_id, updated DESC)")
   ]);
+  try { await env.DB.prepare("ALTER TABLE users ADD COLUMN email TEXT").run(); } catch (e) {}
+  await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique ON users(email) WHERE email IS NOT NULL").run();
 }
 
 async function userFromRequest(request, env) {
@@ -51,6 +53,31 @@ async function createSession(user, env) {
 async function authRoutes(request, env, url) {
   if (!env.DB) return json({error:"Brak bazy D1. Administrator musi podłączyć binding DB."},503);
   const path=url.pathname;
+  if (path==="/auth/config" && request.method==="GET") {
+    return json({googleClientId:env.GOOGLE_CLIENT_ID || ""},200);
+  }
+  if (path==="/auth/google" && request.method==="POST") {
+    if (!env.GOOGLE_CLIENT_ID) return json({error:"Logowanie Google nie jest jeszcze skonfigurowane."},503);
+    const body=await request.json();
+    const credential=String(body.credential||"");
+    if (!credential) return json({error:"Brak potwierdzenia Google."},400);
+    const verify=await fetch("https://oauth2.googleapis.com/tokeninfo?id_token="+encodeURIComponent(credential));
+    if (!verify.ok) return json({error:"Nie udało się potwierdzić konta Google."},401);
+    const claims=await verify.json();
+    if (claims.aud!==env.GOOGLE_CLIENT_ID || !["accounts.google.com","https://accounts.google.com"].includes(claims.iss) || claims.email_verified!=="true" || !claims.email || Number(claims.exp)*1000<=Date.now()) {
+      return json({error:"Nieprawidłowe potwierdzenie konta Google."},401);
+    }
+    const email=String(claims.email).trim().toLowerCase();
+    let user=await env.DB.prepare("SELECT id,username FROM users WHERE email=?").bind(email).first();
+    if (!user) {
+      const base=(email.split("@")[0].toLowerCase().replace(/[^a-z0-9_]/g,"").slice(0,12)||"google");
+      let username=base+"_"+crypto.randomUUID().replace(/-/g,"").slice(0,6);
+      const id=crypto.randomUUID();
+      await env.DB.prepare("INSERT INTO users (id,username,password_hash,password_salt,created_at,email) VALUES (?,?,?,?,?,?)").bind(id,username,"","",Date.now(),email).run();
+      user={id,username};
+    }
+    return json(await createSession(user,env));
+  }
   if (path==="/auth/register" && request.method==="POST") {
     const body=await request.json(); const username=String(body.username||"").trim().toLowerCase(); const password=String(body.password||"");
     if (!/^[a-z0-9_]{3,20}$/.test(username)) return json({error:"Login musi mieć 3–20 znaków: litery, cyfry lub _."},400);
