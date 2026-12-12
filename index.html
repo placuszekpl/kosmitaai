@@ -60,38 +60,9 @@ textarea::placeholder{color:#888194}
 @keyframes appear{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:700px){.sidebar{position:fixed;z-index:5;inset:0 auto 0 0;transform:translateX(-100%);transition:transform .2s;box-shadow:15px 0 45px #0008}.sidebar.open{transform:translateX(0)}.mobile-menu{display:block}.main{height:100dvh}.topbar{padding:0 14px}.messages{padding:18px 14px 24px}.bubble{max-width:90%}.composer-area{padding:10px 12px 14px}.welcome{padding:55px 12px}.welcome h1{font-size:22px}.status{font-size:10px}}
 
-.auth-screen{position:fixed;inset:0;z-index:20;background:#111019;display:grid;place-items:center;padding:20px}
-.auth-card{width:min(410px,100%);background:#191723;border:1px solid #49365f;border-radius:20px;padding:30px;box-shadow:0 24px 80px #0008}
-.auth-logo{text-align:center;color:#c5a5ff;font-size:30px;font-weight:850;margin-bottom:8px}
-.auth-card h1{text-align:center;font-size:22px;margin:8px 0}
-.auth-sub{text-align:center;color:#9992a9;font-size:12px;margin-bottom:22px}
-.auth-card label{display:block;color:#c9c2d3;font-size:12px;margin:13px 0 6px}
-.auth-card input{width:100%;padding:13px 14px;border:1px solid #40364e;border-radius:10px;background:#111019;color:#fff;outline:none}
-.auth-card input:focus{border-color:#a77bf2}
-.auth-submit{width:100%;margin-top:20px;padding:13px;border:0;border-radius:10px;background:#8957e5;color:white;font-weight:800;cursor:pointer}
-.auth-switch{width:100%;margin-top:12px;border:0;background:transparent;color:#c5a5ff;cursor:pointer;padding:8px}
-.auth-error{color:#ff8888;min-height:18px;font-size:12px;margin-top:10px;text-align:center}
-.account-btn{margin-left:10px;border:1px solid #49365f;background:#302644;color:#e8dcff;border-radius:9px;padding:8px 11px;cursor:pointer;font-size:11px}
-@media(max-width:700px){.auth-card{padding:24px}}
 </style>
 </head>
 <body>
-<div class="auth-screen" id="authScreen">
-  <form class="auth-card" id="authForm">
-    <div class="auth-logo">✦ KOSMITAAI</div>
-    <h1 id="authTitle">Zaloguj się</h1>
-    <p class="auth-sub">Zaloguj się, aby korzystać z asystenta i synchronizować rozmowy.</p>
-    <label for="authUsername">Login</label>
-    <input id="authUsername" autocomplete="username" minlength="3" maxlength="20" required placeholder="Twój login">
-    <label for="authPassword">Hasło</label>
-    <input id="authPassword" type="password" autocomplete="current-password" minlength="8" maxlength="128" required placeholder="Minimum 8 znaków">
-    <button class="auth-submit" id="authSubmit" type="submit">Zaloguj się</button>
-    <div id="googleSignIn" style="display:flex;justify-content:center;margin-top:14px"></div>
-    <div style="text-align:center;color:#9992a9;font-size:11px;margin-top:10px">lub zaloguj się loginem i hasłem</div>
-    <button class="auth-switch" id="authSwitch" type="button">Nie masz konta? Zarejestruj się</button>
-    <div class="auth-error" id="authError"></div>
-  </form>
-</div>
 <div class="app">
 <aside class="sidebar" id="sidebar">
   <div class="brand"><span class="brand-mark">✦</span>KOSMITAAI</div>
@@ -107,7 +78,7 @@ textarea::placeholder{color:#888194}
   <header class="topbar">
     <button class="icon-btn mobile-menu" id="menuBtn" aria-label="Otwórz menu">☰</button>
     <div class="top-title">Asystent AI</div>
-    <div class="status" id="status">● Gotowy do rozmowy</div><button class="account-btn" id="accountBtn" type="button">Konto</button>
+    <div class="status" id="status">● Gotowy do rozmowy</div>
   </header>
   <section class="chat-wrap" id="chatWrap">
     <div class="messages" id="messages">
@@ -129,7 +100,6 @@ textarea::placeholder{color:#888194}
   </div>
 </main>
 </div>
-<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
 const API_URL = 'https://kosmitaai.mazurkazimierz17.workers.dev';
 const STORAGE_KEY = 'kosmitaai_conversations_v2';
@@ -140,18 +110,6 @@ const send = document.querySelector('#send');
 const statusEl = document.querySelector('#status');
 const historyList = document.querySelector('#historyList');
 const sidebar = document.querySelector('#sidebar');
-const authScreen = document.querySelector('#authScreen');
-const authForm = document.querySelector('#authForm');
-const authUsername = document.querySelector('#authUsername');
-const authPassword = document.querySelector('#authPassword');
-const authTitle = document.querySelector('#authTitle');
-const authSubmit = document.querySelector('#authSubmit');
-const authSwitch = document.querySelector('#authSwitch');
-const authError = document.querySelector('#authError');
-const googleSignIn = document.querySelector('#googleSignIn');
-let googleClientId = '';
-let authToken = localStorage.getItem('kosmitaai_auth_token') || '';
-let authMode = 'login';
 let conversations = [];
 let activeId = null;
 let busy = false;
@@ -160,35 +118,11 @@ function makeId() { return Date.now().toString(36) + Math.random().toString(36).
 function setStatus(text, kind = '') { statusEl.textContent = '● ' + text; statusEl.className = 'status ' + kind; }
 function current() { return conversations.find(c => c.id === activeId); }
 function titleFor(text) { return text.trim().replace(/\s+/g, ' ').slice(0, 34) || 'Nowa rozmowa'; }
-function showAuth(show) { authScreen.style.display = show ? 'grid' : 'none'; }
-function setAuthMode(mode) {
-  authMode = mode;
-  authTitle.textContent = mode === 'login' ? 'Zaloguj się' : 'Utwórz konto';
-  authSubmit.textContent = mode === 'login' ? 'Zaloguj się' : 'Zarejestruj się';
-  authSwitch.textContent = mode === 'login' ? 'Nie masz konta? Zarejestruj się' : 'Masz już konto? Zaloguj się';
-  authPassword.autocomplete = mode === 'login' ? 'current-password' : 'new-password';
-  authError.textContent = '';
-}
 function saveLocal() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(conversations)); }
   catch (e) { setStatus('Nie udało się zapisać historii', 'bad'); }
 }
-async function syncCloud() {
-  if (!authToken) return;
-  try {
-    const response = await fetch(API_URL + '/conversations', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
-      body: JSON.stringify({ conversations })
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || 'Nie udało się zsynchronizować rozmów.');
-    setStatus('Rozmowy zapisane na koncie', 'good');
-  } catch (error) {
-    setStatus(error.message || 'Problem z synchronizacją historii', 'bad');
-  }
-}
-function save() { saveLocal(); syncCloud(); }
+function save() { saveLocal(); }
 function renderHistory() {
   historyList.innerHTML = '';
   conversations.slice().reverse().forEach(c => {
@@ -252,66 +186,10 @@ function restoreLocal() {
   renderHistory(); renderConversation();
 }
 function setBusy(value) { busy = value; send.disabled = value; input.disabled = value; }
-async function loadCloudConversations() {
-  const response = await fetch(API_URL + '/conversations', {
-    headers: { 'Authorization': 'Bearer ' + authToken }
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || 'Nie udało się pobrać historii rozmów.');
-  const cloud = Array.isArray(data.conversations) ? data.conversations : [];
-  if (cloud.length) {
-    conversations = cloud.map(c => ({
-      id: c.id, title: c.title || 'Nowa rozmowa',
-      contents: Array.isArray(c.contents) ? c.contents : [],
-      updated: Number(c.updated) || Date.now()
-    }));
-    conversations.sort((a, b) => a.updated - b.updated);
-    activeId = conversations.length ? conversations[conversations.length - 1].id : null;
-    saveLocal();
-  } else if (conversations.length) {
-    await syncCloud();
-  }
-  renderHistory(); renderConversation();
-  if (!conversations.length) newChat();
-}
-async function googleCredentialResponse(response) {
-  authError.textContent = '';
-  try {
-    const result = await fetch(API_URL + '/auth/google', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ credential: response.credential })
-    });
-    const data = await result.json().catch(() => ({}));
-    if (!result.ok) throw new Error(data.error || 'Logowanie Google nie powiodło się.');
-    await completeLogin(data.token);
-  } catch (error) { authError.textContent = error.message || 'Błąd logowania Google.'; }
-}
-function initializeGoogleSignIn() {
-  if (!googleClientId || !window.google?.accounts?.id) return;
-  google.accounts.id.initialize({ client_id: googleClientId, callback: googleCredentialResponse, auto_select: false });
-  google.accounts.id.renderButton(googleSignIn, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', width: 300 });
-}
-async function loadGoogleSignIn() {
-  try {
-    const response = await fetch(API_URL + '/auth/config');
-    const config = await response.json();
-    googleClientId = config.googleClientId || '';
-    if (!googleClientId) { googleSignIn.innerHTML = '<span style="font-size:11px;color:#9992a9">Logowanie Google będzie dostępne po podłączeniu konfiguracji Google.</span>'; return; }
-    const wait = () => window.google?.accounts?.id ? initializeGoogleSignIn() : setTimeout(wait, 200);
-    wait();
-  } catch (e) { googleSignIn.textContent = 'Logowanie Google chwilowo niedostępne'; }
-}
-async function completeLogin(token) {
-  authToken = token;
-  localStorage.setItem('kosmitaai_auth_token', token);
-  await loadCloudConversations();
-  showAuth(false);
-  setStatus('Zalogowano — rozmowy synchronizowane', 'good');
-}
 async function sendMessage(event) {
   event?.preventDefault();
   const text = input.value.trim();
-  if (!text || busy || !authToken) return;
+  if (!text || busy) return;
   let c = current();
   if (!c) { newChat(); c = current(); }
   input.value = ''; input.style.height = 'auto';
@@ -324,7 +202,7 @@ async function sendMessage(event) {
   try {
     const response = await fetch(API_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
+      headers: { 'Content-Type': 'application/json', },
       body: JSON.stringify({ contents: c.contents })
     });
     const data = await response.json().catch(() => ({}));
@@ -342,38 +220,6 @@ async function sendMessage(event) {
   }
 }
 
-authSwitch.addEventListener('click', () => setAuthMode(authMode === 'login' ? 'register' : 'login'));
-authForm.addEventListener('submit', async event => {
-  event.preventDefault();
-  authError.textContent = '';
-  authSubmit.disabled = true;
-  authSubmit.textContent = 'Chwileczkę…';
-  try {
-    const response = await fetch(API_URL + (authMode === 'login' ? '/auth/login' : '/auth/register'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: authUsername.value.trim(), password: authPassword.value })
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || 'Nie udało się zalogować.');
-    await completeLogin(data.token);
-    authPassword.value = '';
-  } catch (error) {
-    authError.textContent = error.message || 'Wystąpił błąd połączenia.';
-  } finally {
-    authSubmit.disabled = false;
-    authSubmit.textContent = authMode === 'login' ? 'Zaloguj się' : 'Zarejestruj się';
-  }
-});
-document.querySelector('#accountBtn').addEventListener('click', async () => {
-  if (!authToken) return;
-  try {
-    await fetch(API_URL + '/auth/logout', { method: 'POST', headers: { 'Authorization': 'Bearer ' + authToken } });
-  } catch (e) {}
-  authToken = '';
-  localStorage.removeItem('kosmitaai_auth_token');
-  showAuth(true); setAuthMode('login'); setStatus('Wylogowano');
-});
 document.querySelector('#form').addEventListener('submit', sendMessage);
 document.querySelector('#newChat').addEventListener('click', newChat);
 document.querySelector('#assistantNav').addEventListener('click', () => { if (!busy) { renderConversation(); sidebar.classList.remove('open'); } });
@@ -386,19 +232,7 @@ input.addEventListener('input', () => { input.style.height = 'auto'; input.style
 input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } });
 
 restoreLocal();
-loadGoogleSignIn();
-(async function initialize() {
-  if (!authToken) { showAuth(true); return; }
-  try {
-    const response = await fetch(API_URL + '/auth/me', { headers: { 'Authorization': 'Bearer ' + authToken } });
-    if (!response.ok) throw new Error('Sesja wygasła.');
-    await loadCloudConversations();
-    showAuth(false); setStatus('Zalogowano — rozmowy synchronizowane', 'good');
-  } catch (error) {
-    authToken = ''; localStorage.removeItem('kosmitaai_auth_token');
-    showAuth(true); setAuthMode('login');
-  }
-})();
+if (!current()) newChat();
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 </script>
 </body>
