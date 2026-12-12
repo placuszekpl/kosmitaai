@@ -128,94 +128,245 @@ textarea::placeholder{color:#888194}
 </main>
 </div>
 <script>
-const API_URL='https://kosmitaai.mazurkazimierz17.workers.dev';
-const STORAGE_KEY='kosmitaai_conversations_v2';
-const messagesEl=document.querySelector('#messages');
-const chatWrap=document.querySelector('#chatWrap');
-const input=document.querySelector('#input');
-const send=document.querySelector('#send');
-const statusEl=document.querySelector('#status');
-const historyList=document.querySelector('#historyList');
-const sidebar=document.querySelector('#sidebar');
-let authToken=localStorage.getItem('kosmitaai_auth_token')||'';\nlet authMode='login';\nlet conversations=[];
-let activeId=null;
-let busy=false;
-function makeId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
-function save(){
- try{localStorage.setItem(STORAGE_KEY,JSON.stringify(conversations))}catch(e){setStatus('Nie udało się zapisać historii','bad')}
- if(authToken) fetch(API_URL+'/conversations',{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+authToken},body:JSON.stringify({conversations})}).then(r=>{if(!r.ok)throw new Error('sync')}).catch(()=>setStatus('Problem z synchronizacją historii','bad'));
+const API_URL = 'https://kosmitaai.mazurkazimierz17.workers.dev';
+const STORAGE_KEY = 'kosmitaai_conversations_v2';
+const messagesEl = document.querySelector('#messages');
+const chatWrap = document.querySelector('#chatWrap');
+const input = document.querySelector('#input');
+const send = document.querySelector('#send');
+const statusEl = document.querySelector('#status');
+const historyList = document.querySelector('#historyList');
+const sidebar = document.querySelector('#sidebar');
+const authScreen = document.querySelector('#authScreen');
+const authForm = document.querySelector('#authForm');
+const authUsername = document.querySelector('#authUsername');
+const authPassword = document.querySelector('#authPassword');
+const authTitle = document.querySelector('#authTitle');
+const authSubmit = document.querySelector('#authSubmit');
+const authSwitch = document.querySelector('#authSwitch');
+const authError = document.querySelector('#authError');
+let authToken = localStorage.getItem('kosmitaai_auth_token') || '';
+let authMode = 'login';
+let conversations = [];
+let activeId = null;
+let busy = false;
+
+function makeId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function setStatus(text, kind = '') { statusEl.textContent = '● ' + text; statusEl.className = 'status ' + kind; }
+function current() { return conversations.find(c => c.id === activeId); }
+function titleFor(text) { return text.trim().replace(/\s+/g, ' ').slice(0, 34) || 'Nowa rozmowa'; }
+function showAuth(show) { authScreen.style.display = show ? 'grid' : 'none'; }
+function setAuthMode(mode) {
+  authMode = mode;
+  authTitle.textContent = mode === 'login' ? 'Zaloguj się' : 'Utwórz konto';
+  authSubmit.textContent = mode === 'login' ? 'Zaloguj się' : 'Zarejestruj się';
+  authSwitch.textContent = mode === 'login' ? 'Nie masz konta? Zarejestruj się' : 'Masz już konto? Zaloguj się';
+  authPassword.autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+  authError.textContent = '';
 }
-function setStatus(text,kind=''){statusEl.textContent='● '+text;statusEl.className='status '+kind}
-function current(){return conversations.find(c=>c.id===activeId)}
-function titleFor(text){return text.trim().replace(/\s+/g,' ').slice(0,34)||'Nowa rozmowa'}
-function renderHistory(){
- historyList.innerHTML='';
- conversations.slice().reverse().forEach(c=>{
-  const item=document.createElement('div');item.className='history-item'+(c.id===activeId?' active':'');
-  const icon=document.createElement('b');icon.textContent='◦';
-  const label=document.createElement('span');label.textContent=c.title;
-  item.append(icon,label);item.title=c.title;item.addEventListener('click',()=>openConversation(c.id));historyList.append(item);
- });
+function saveLocal() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(conversations)); }
+  catch (e) { setStatus('Nie udało się zapisać historii', 'bad'); }
 }
-function renderWelcome(){
- messagesEl.innerHTML='';
- const welcome=document.createElement('div');welcome.className='welcome';
- const mark=document.createElement('div');mark.className='welcome-mark';mark.textContent='✦';
- const h=document.createElement('h1');h.textContent='Cześć! Jestem KosmitaAI';
- const p=document.createElement('p');p.textContent='Twój osobisty asystent. W czym mogę Ci pomóc?';
- welcome.append(mark,h,p);messagesEl.append(welcome);
+async function syncCloud() {
+  if (!authToken) return;
+  try {
+    const response = await fetch(API_URL + '/conversations', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
+      body: JSON.stringify({ conversations })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Nie udało się zsynchronizować rozmów.');
+    setStatus('Rozmowy zapisane na koncie', 'good');
+  } catch (error) {
+    setStatus(error.message || 'Problem z synchronizacją historii', 'bad');
+  }
 }
-function addBubble(text,role){
- const row=document.createElement('div');row.className='message '+(role==='user'?'user':'assistant');
- const bubble=document.createElement('div');bubble.className='bubble';
- const sender=document.createElement('span');sender.className='sender';sender.textContent=role==='user'?'TY':'✦ KOSMITAAI';
- const body=document.createElement('div');body.className='message-text';body.textContent=text;
- bubble.append(sender,body);row.append(bubble);messagesEl.append(row);chatWrap.scrollTop=chatWrap.scrollHeight;return body;
+function save() { saveLocal(); syncCloud(); }
+function renderHistory() {
+  historyList.innerHTML = '';
+  conversations.slice().reverse().forEach(c => {
+    const item = document.createElement('div');
+    item.className = 'history-item' + (c.id === activeId ? ' active' : '');
+    const icon = document.createElement('b'); icon.textContent = '◦';
+    const label = document.createElement('span'); label.textContent = c.title;
+    item.append(icon, label); item.title = c.title;
+    item.addEventListener('click', () => openConversation(c.id));
+    historyList.append(item);
+  });
 }
-function renderConversation(){
- renderWelcome();
- const c=current();if(!c||!c.contents.length)return;
- messagesEl.innerHTML='';
- c.contents.forEach(m=>addBubble(m.parts?.map(p=>p.text||'').join('\n')||'',m.role==='user'?'user':'assistant'));
- chatWrap.scrollTop=chatWrap.scrollHeight;
+function renderWelcome() {
+  messagesEl.innerHTML = '';
+  const welcome = document.createElement('div'); welcome.className = 'welcome';
+  const mark = document.createElement('div'); mark.className = 'welcome-mark'; mark.textContent = '✦';
+  const h = document.createElement('h1'); h.textContent = 'Cześć! Jestem KosmitaAI';
+  const p = document.createElement('p'); p.textContent = 'Twój osobisty asystent. W czym mogę Ci pomóc?';
+  welcome.append(mark, h, p); messagesEl.append(welcome);
 }
-function newChat(){
- if(busy)return;
- activeId=makeId();conversations.push({id:activeId,title:'Nowa rozmowa',contents:[],updated:Date.now()});
- save();renderHistory();renderWelcome();setStatus('Gotowy do rozmowy');input.focus();sidebar.classList.remove('open');
+function addBubble(text, role) {
+  const row = document.createElement('div');
+  row.className = 'message ' + (role === 'user' ? 'user' : 'assistant');
+  const bubble = document.createElement('div'); bubble.className = 'bubble';
+  const sender = document.createElement('span'); sender.className = 'sender';
+  sender.textContent = role === 'user' ? 'TY' : '✦ KOSMITAAI';
+  const body = document.createElement('div'); body.className = 'message-text'; body.textContent = text;
+  bubble.append(sender, body); row.append(bubble); messagesEl.append(row);
+  chatWrap.scrollTop = chatWrap.scrollHeight;
+  return body;
 }
-function openConversation(id){if(busy)return;activeId=id;renderHistory();renderConversation();sidebar.classList.remove('open');setStatus('Historia rozmowy')}
-function restore(){
- try{const parsed=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');if(Array.isArray(parsed))conversations=parsed.filter(c=>c&&typeof c.id==='string'&&Array.isArray(c.contents)).slice(-80)}catch(e){conversations=[]}
- if(conversations.length){conversations.sort((a,b)=>(a.updated||0)-(b.updated||0));activeId=conversations[conversations.length-1].id;renderConversation()}else newChat();
- renderHistory();
+function renderConversation() {
+  const c = current();
+  if (!c || !c.contents.length) { renderWelcome(); return; }
+  messagesEl.innerHTML = '';
+  c.contents.forEach(m => {
+    const text = Array.isArray(m.parts) ? m.parts.map(p => p.text || '').join('\n') : String(m.content || '');
+    addBubble(text, m.role === 'user' ? 'user' : 'assistant');
+  });
+  chatWrap.scrollTop = chatWrap.scrollHeight;
 }
-function setBusy(value){busy=value;send.disabled=value;input.disabled=value}
-async function sendMessage(event){
- event?.preventDefault();const text=input.value.trim();if(!text||busy)return;
- let c=current();if(!c){newChat();c=current()}
- input.value='';input.style.height='auto';
- if(!c.contents.length)c.title=titleFor(text);
- c.contents.push({role:'user',parts:[{text}]});c.contents=c.contents.slice(-20);c.updated=Date.now();save();renderHistory();addBubble(text,'user');
- setBusy(true);setStatus('KosmitaAI przygotowuje odpowiedź…','busy');const pending=addBubble('✦ Myślę…','assistant');
- try{
-  const response=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+authToken},body:JSON.stringify({contents:c.contents})});
-  let data={};try{data=await response.json()}catch(e){}
-  if(!response.ok)throw new Error(data.error||'Błąd serwera ('+response.status+')');
-  const answer=typeof data.text==='string'&&data.text.trim()?data.text.trim():'Model AI zwrócił pustą odpowiedź.';
-  pending.textContent=answer;c.contents.push({role:'model',parts:[{text:answer}]});c.contents=c.contents.slice(-20);c.updated=Date.now();save();renderHistory();setStatus('Gotowy do rozmowy','good');
- }catch(error){pending.textContent='Nie mogę teraz odpowiedzieć: '+(error.message||'Nieznany błąd');setStatus('Wystąpił błąd','bad')}
- finally{setBusy(false);input.focus();chatWrap.scrollTop=chatWrap.scrollHeight}
+function newChat() {
+  if (busy) return;
+  activeId = makeId();
+  conversations.push({ id: activeId, title: 'Nowa rozmowa', contents: [], updated: Date.now() });
+  save(); renderHistory(); renderWelcome(); setStatus('Gotowy do rozmowy');
+  input.focus(); sidebar.classList.remove('open');
 }
-document.querySelector('#form').addEventListener('submit',sendMessage);
-document.querySelector('#newChat').addEventListener('click',newChat);
-document.querySelector('#assistantNav').addEventListener('click',()=>{if(!busy){renderConversation();sidebar.classList.remove('open')}});
-document.querySelector('#historyNav').addEventListener('click',()=>{historyList.scrollIntoView({behavior:'smooth',block:'nearest'});sidebar.classList.remove('open')});
-document.querySelector('#menuBtn').addEventListener('click',()=>sidebar.classList.toggle('open'));
-input.addEventListener('input',()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,180)+'px'});
-input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage()}});
-restore();
-if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+function openConversation(id) {
+  if (busy) return;
+  activeId = id; renderHistory(); renderConversation();
+  sidebar.classList.remove('open'); setStatus('Historia rozmowy');
+}
+function restoreLocal() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    if (Array.isArray(parsed)) conversations = parsed.filter(c => c && typeof c.id === 'string' && Array.isArray(c.contents)).slice(-100);
+  } catch (e) { conversations = []; }
+  conversations.sort((a, b) => (a.updated || 0) - (b.updated || 0));
+  activeId = conversations.length ? conversations[conversations.length - 1].id : null;
+  renderHistory(); renderConversation();
+}
+function setBusy(value) { busy = value; send.disabled = value; input.disabled = value; }
+async function loadCloudConversations() {
+  const response = await fetch(API_URL + '/conversations', {
+    headers: { 'Authorization': 'Bearer ' + authToken }
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || 'Nie udało się pobrać historii rozmów.');
+  const cloud = Array.isArray(data.conversations) ? data.conversations : [];
+  if (cloud.length) {
+    conversations = cloud.map(c => ({
+      id: c.id, title: c.title || 'Nowa rozmowa',
+      contents: Array.isArray(c.contents) ? c.contents : [],
+      updated: Number(c.updated) || Date.now()
+    }));
+    conversations.sort((a, b) => a.updated - b.updated);
+    activeId = conversations.length ? conversations[conversations.length - 1].id : null;
+    saveLocal();
+  } else if (conversations.length) {
+    await syncCloud();
+  }
+  renderHistory(); renderConversation();
+  if (!conversations.length) newChat();
+}
+async function completeLogin(token) {
+  authToken = token;
+  localStorage.setItem('kosmitaai_auth_token', token);
+  await loadCloudConversations();
+  showAuth(false);
+  setStatus('Zalogowano — rozmowy synchronizowane', 'good');
+}
+async function sendMessage(event) {
+  event?.preventDefault();
+  const text = input.value.trim();
+  if (!text || busy || !authToken) return;
+  let c = current();
+  if (!c) { newChat(); c = current(); }
+  input.value = ''; input.style.height = 'auto';
+  if (!c.contents.length) c.title = titleFor(text);
+  c.contents.push({ role: 'user', parts: [{ text }] });
+  c.contents = c.contents.slice(-20); c.updated = Date.now();
+  save(); renderHistory(); addBubble(text, 'user');
+  setBusy(true); setStatus('KosmitaAI przygotowuje odpowiedź…', 'busy');
+  const pending = addBubble('✦ Myślę…', 'assistant');
+  try {
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
+      body: JSON.stringify({ contents: c.contents })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Błąd serwera (' + response.status + ')');
+    const answer = typeof data.text === 'string' && data.text.trim() ? data.text.trim() : 'Model AI zwrócił pustą odpowiedź.';
+    pending.textContent = answer;
+    c.contents.push({ role: 'model', parts: [{ text: answer }] });
+    c.contents = c.contents.slice(-20); c.updated = Date.now();
+    save(); renderHistory(); setStatus('Gotowy do rozmowy', 'good');
+  } catch (error) {
+    pending.textContent = 'Nie mogę teraz odpowiedzieć: ' + (error.message || 'Nieznany błąd');
+    setStatus('Wystąpił błąd', 'bad');
+  } finally {
+    setBusy(false); input.focus(); chatWrap.scrollTop = chatWrap.scrollHeight;
+  }
+}
+
+authSwitch.addEventListener('click', () => setAuthMode(authMode === 'login' ? 'register' : 'login'));
+authForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  authError.textContent = '';
+  authSubmit.disabled = true;
+  authSubmit.textContent = 'Chwileczkę…';
+  try {
+    const response = await fetch(API_URL + (authMode === 'login' ? '/auth/login' : '/auth/register'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: authUsername.value.trim(), password: authPassword.value })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Nie udało się zalogować.');
+    await completeLogin(data.token);
+    authPassword.value = '';
+  } catch (error) {
+    authError.textContent = error.message || 'Wystąpił błąd połączenia.';
+  } finally {
+    authSubmit.disabled = false;
+    authSubmit.textContent = authMode === 'login' ? 'Zaloguj się' : 'Zarejestruj się';
+  }
+});
+document.querySelector('#accountBtn').addEventListener('click', async () => {
+  if (!authToken) return;
+  try {
+    await fetch(API_URL + '/auth/logout', { method: 'POST', headers: { 'Authorization': 'Bearer ' + authToken } });
+  } catch (e) {}
+  authToken = '';
+  localStorage.removeItem('kosmitaai_auth_token');
+  showAuth(true); setAuthMode('login'); setStatus('Wylogowano');
+});
+document.querySelector('#form').addEventListener('submit', sendMessage);
+document.querySelector('#newChat').addEventListener('click', newChat);
+document.querySelector('#assistantNav').addEventListener('click', () => { if (!busy) { renderConversation(); sidebar.classList.remove('open'); } });
+document.querySelector('#historyNav').addEventListener('click', () => {
+  historyList.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  sidebar.classList.remove('open');
+});
+document.querySelector('#menuBtn').addEventListener('click', () => sidebar.classList.toggle('open'));
+input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 180) + 'px'; });
+input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } });
+
+restoreLocal();
+(async function initialize() {
+  if (!authToken) { showAuth(true); return; }
+  try {
+    const response = await fetch(API_URL + '/auth/me', { headers: { 'Authorization': 'Bearer ' + authToken } });
+    if (!response.ok) throw new Error('Sesja wygasła.');
+    await loadCloudConversations();
+    showAuth(false); setStatus('Zalogowano — rozmowy synchronizowane', 'good');
+  } catch (error) {
+    authToken = ''; localStorage.removeItem('kosmitaai_auth_token');
+    showAuth(true); setAuthMode('login');
+  }
+})();
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 </script>
 </body>
 </html>
