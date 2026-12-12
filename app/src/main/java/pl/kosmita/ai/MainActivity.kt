@@ -1,12 +1,6 @@
 package pl.kosmita.ai
 
-import android.app.Activity
 import android.os.Bundle
-import androidx.credentials.CredentialManager
-import androidx.credentials.CustomCredential
-import androidx.credentials.GetCredentialRequest
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
-import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -40,7 +34,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 private const val API_URL = "https://kosmitaai.mazurkazimierz17.workers.dev/"
-private const val GOOGLE_WEB_CLIENT_ID = "1080824444521-0a99v07sjpsv5n377frapba1i7h7ne5i.apps.googleusercontent.com"
 private val Bg = Color(0xFF111019)
 private val Panel = Color(0xFF191723)
 private val Pink = Color(0xFF8957E5)
@@ -56,7 +49,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private suspend fun apiRequest(path: String, method: String = "GET", body: JSONObject? = null, token: String? = null): JSONObject = withContext(Dispatchers.IO) {
+private suspend fun apiRequest(path: String, method: String = "GET", body: JSONObject? = null): JSONObject = withContext(Dispatchers.IO) {
     val connection = (URL(API_URL.trimEnd('/') + path).openConnection() as HttpURLConnection).apply {
         requestMethod = method
         connectTimeout = 20_000
@@ -66,7 +59,6 @@ private suspend fun apiRequest(path: String, method: String = "GET", body: JSONO
             doOutput = true
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
         }
-        if (!token.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $token")
     }
     try {
         if (body != null) connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
@@ -79,124 +71,7 @@ private suspend fun apiRequest(path: String, method: String = "GET", body: JSONO
     } finally { connection.disconnect() }
 }
 
-private suspend fun getGoogleIdToken(activity: Activity): String {
-    val manager = CredentialManager.create(activity)
-
-    fun extractToken(credential: androidx.credentials.Credential): String {
-        if (credential is CustomCredential && credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-            return GoogleIdTokenCredential.createFrom(credential.data).idToken
-        }
-        throw IllegalStateException("Google nie zwrócił tokenu logowania. Spróbuj ponownie.")
-    }
-
-    // If Google reports an account reauthentication failure ([16]), retry
-    // with the standard account picker. A normal user cancellation is preserved.
-    suspend fun tryFallback(): String {
-        val fallbackOption = GetGoogleIdOption.Builder()
-            .setServerClientId(GOOGLE_WEB_CLIENT_ID)
-            .setFilterByAuthorizedAccounts(false)
-            .setAutoSelectEnabled(false)
-            .build()
-        val fallbackRequest = GetCredentialRequest.Builder()
-            .addCredentialOption(fallbackOption)
-            .build()
-        return extractToken(manager.getCredential(context = activity, request = fallbackRequest).credential)
-    }
-
-    try {
-        val signInOption = com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption.Builder(
-            GOOGLE_WEB_CLIENT_ID
-        ).build()
-        val signInRequest = GetCredentialRequest.Builder()
-            .addCredentialOption(signInOption)
-            .build()
-        return extractToken(manager.getCredential(context = activity, request = signInRequest).credential)
-    } catch (e: androidx.credentials.exceptions.GetCredentialCancellationException) {
-        if (e.message?.contains("Account reauth failed", ignoreCase = true) == true) {
-            return tryFallback()
-        }
-        throw e
-    } catch (_: androidx.credentials.exceptions.GetCredentialException) {
-        return tryFallback()
-    }
-}
-
-private suspend fun loadCloudChats(token: String): List<ChatRecord> {
-    val response = apiRequest("/conversations", token = token)
-    val rows = response.optJSONArray("conversations") ?: JSONArray()
-    return (0 until rows.length()).mapNotNull { i ->
-        val row = rows.optJSONObject(i) ?: return@mapNotNull null
-        val contents = row.optJSONArray("contents") ?: JSONArray()
-        val history = (0 until contents.length()).mapNotNull { j ->
-            val item = contents.optJSONObject(j) ?: return@mapNotNull null
-            val role = item.optString("role")
-            val parts = item.optJSONArray("parts")
-            val text = parts?.optJSONObject(0)?.optString("text").orEmpty()
-            if ((role == "user" || role == "model") && text.isNotBlank()) role to text else null
-        }
-        val id = row.optString("id")
-        if (id.isBlank()) null else ChatRecord(id, row.optString("title").ifBlank { "Nowa rozmowa" }, history)
-    }
-}
-
-private suspend fun saveCloudChats(token: String, chats: List<ChatRecord>) {
-    val items = JSONArray()
-    chats.take(100).forEach { chat ->
-        val contents = JSONArray()
-        chat.history.takeLast(200).forEach { (role, text) ->
-            contents.put(JSONObject().put("role", role).put("parts", JSONArray().put(JSONObject().put("text", text))))
-        }
-        items.put(JSONObject().put("id", chat.id).put("title", chat.title).put("contents", contents).put("updated", System.currentTimeMillis()))
-    }
-    apiRequest("/conversations", "PUT", JSONObject().put("conversations", items), token)
-}
-
-@Composable
-private fun GoogleLoginScreen(activity: Activity, onSuccess: (String) -> Unit) {
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
-    Surface(Modifier.fillMaxSize(), color = Bg) {
-        Column(
-            Modifier.fillMaxSize().padding(28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text("👽", fontSize = 54.sp)
-            Spacer(Modifier.height(12.dp))
-            Text("KosmitaAI", color = White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
-            Text("Zaloguj się, aby synchronizować rozmowy między telefonem a stroną.", color = Color(0xFFAAA3B5), fontSize = 14.sp)
-            Spacer(Modifier.height(28.dp))
-            Button(
-                onClick = {
-                    if (!busy) scope.launch {
-                        busy = true
-                        error = ""
-                        try {
-                            val idToken = getGoogleIdToken(activity)
-                            val session = apiRequest("/auth/google", "POST", JSONObject().put("credential", idToken))
-                            onSuccess(session.getString("token"))
-                        } catch (e: Exception) {
-                            error = e.message ?: "Nie udało się zalogować przez Google."
-                        } finally { busy = false }
-                    }
-                },
-                enabled = !busy,
-                colors = ButtonDefaults.buttonColors(containerColor = Pink),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(if (busy) "Logowanie…" else "Zaloguj się przez Google", color = Color.White, fontWeight = FontWeight.Bold)
-            }
-            if (error.isNotBlank()) {
-                Spacer(Modifier.height(14.dp))
-                Text(error, color = Color(0xFFFF8888), fontSize = 12.sp)
-            }
-        }
-    }
-}
-
-private suspend fun askKosmita(history: List<Pair<String, String>>, token: String): String = withContext(Dispatchers.IO) {
+private suspend fun askKosmita(history: List<Pair<String, String>>): String = withContext(Dispatchers.IO) {
     val contents = JSONArray()
     history.takeLast(20).forEach { (role, text) ->
         contents.put(JSONObject().put("role", role).put("parts", JSONArray().put(JSONObject().put("text", text))))
@@ -209,7 +84,6 @@ private suspend fun askKosmita(history: List<Pair<String, String>>, token: Strin
         doOutput = true
         setRequestProperty("Content-Type", "application/json; charset=utf-8")
         setRequestProperty("Accept", "application/json")
-        setRequestProperty("Authorization", "Bearer $token")
     }
     try {
         connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
@@ -260,8 +134,6 @@ private fun readChats(preferences: android.content.SharedPreferences): List<Chat
 fun KosmitaApp() {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("kosmita_ai_chat", android.content.Context.MODE_PRIVATE) }
-    var authToken by remember { mutableStateOf(preferences.getString("auth_token", "") ?: "") }
-    var authChecking by remember { mutableStateOf(authToken.isNotBlank()) }
     val chats = remember { mutableStateListOf<ChatRecord>().apply { addAll(readChats(preferences)) } }
     if (chats.isEmpty()) chats.add(ChatRecord("chat-" + System.currentTimeMillis(), "Nowa rozmowa", emptyList()))
     var activeId by remember { mutableStateOf(chats.first().id) }
@@ -279,55 +151,6 @@ fun KosmitaApp() {
     var nextId by remember(activeId) { mutableIntStateOf(messages.size + 1) }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
-
-    LaunchedEffect(authToken) {
-        if (authToken.isBlank()) {
-            authChecking = false
-            return@LaunchedEffect
-        }
-        authChecking = true
-        try {
-            apiRequest("/auth/me", token = authToken)
-            val cloudChats = loadCloudChats(authToken)
-            if (cloudChats.isNotEmpty()) {
-                chats.clear()
-                chats.addAll(cloudChats)
-                activeId = cloudChats.first().id
-                val saved = JSONArray()
-                cloudChats.forEach { chat ->
-                    val rows = JSONArray()
-                    chat.history.forEach { (role, text) -> rows.put(JSONObject().put("role", role).put("text", text)) }
-                    saved.put(JSONObject().put("id", chat.id).put("title", chat.title).put("history", rows))
-                }
-                preferences.edit().putString("chats_v1", saved.toString()).apply()
-            } else {
-                saveCloudChats(authToken, chats.toList())
-            }
-        } catch (e: Exception) {
-            // If the saved session cannot be verified, return to Google sign-in.
-            preferences.edit().remove("auth_token").apply()
-            authToken = ""
-        } finally {
-            authChecking = false
-        }
-    }
-
-    if (authChecking) {
-        Surface(Modifier.fillMaxSize(), color = Bg) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Pink)
-            }
-        }
-        return
-    }
-
-    if (authToken.isBlank()) {
-        GoogleLoginScreen(context as Activity) { token ->
-            preferences.edit().putString("auth_token", token).apply()
-            authToken = token
-        }
-        return
-    }
 
     fun persist() {
         val current = chats.indexOfFirst { it.id == activeId }
@@ -371,17 +194,15 @@ fun KosmitaApp() {
         loading = true
         scope.launch {
             try {
-                val answer = askKosmita(history.toList(), authToken)
+                val answer = askKosmita(history.toList())
                 history.add("model" to answer)
                 messages.add(Message(nextId++, answer, false))
                 persist()
-                saveCloudChats(authToken, chats.toList())
             } catch (error: Exception) {
                 val reason = error.message?.takeIf { it.isNotBlank() } ?: "Nie udało się połączyć z serwerem."
                 messages.add(Message(nextId++, "Nie mogę teraz odpowiedzieć: $reason", false))
                 if (history.isNotEmpty() && history.last().first == "user") history.removeAt(history.lastIndex)
                 persist()
-                runCatching { saveCloudChats(authToken, chats.toList()) }
             } finally {
                 loading = false
             }
@@ -405,7 +226,6 @@ fun KosmitaApp() {
                 }
                 TextButton(onClick = { showHistory = true }) { Text("Historia", color = White) }
                 TextButton(onClick = { newChat() }) { Text("+ Nowy", color = Pink) }
-                TextButton(onClick = { preferences.edit().remove("auth_token").apply(); authToken = "" }) { Text("Wyloguj", color = White) }
             }
             HorizontalDivider(color = Color(0xFF292934))
             LazyColumn(
