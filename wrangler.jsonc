@@ -9,7 +9,7 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "kosmitaai-db",
+      "database_name": "kocmita-ai",
       "database_id": "0e42fa4d-08d4-43dc-bf78-e7d797f8d633",
       "migrations_dir": "migrations"
     }
