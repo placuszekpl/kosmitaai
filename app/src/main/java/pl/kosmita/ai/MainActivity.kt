@@ -233,6 +233,7 @@ fun KosmitaApp() {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("kosmita_ai_chat", android.content.Context.MODE_PRIVATE) }
     var authToken by remember { mutableStateOf(preferences.getString("auth_token", "") ?: "") }
+    var authChecking by remember { mutableStateOf(authToken.isNotBlank()) }
     val chats = remember { mutableStateListOf<ChatRecord>().apply { addAll(readChats(preferences)) } }
     if (chats.isEmpty()) chats.add(ChatRecord("chat-" + System.currentTimeMillis(), "Nowa rozmowa", emptyList()))
     var activeId by remember { mutableStateOf(chats.first().id) }
@@ -251,15 +252,12 @@ fun KosmitaApp() {
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
-    if (authToken.isBlank()) {
-        GoogleLoginScreen(context as Activity) { token ->
-            preferences.edit().putString("auth_token", token).apply()
-            authToken = token
-        }
-        return
-    }
-
     LaunchedEffect(authToken) {
+        if (authToken.isBlank()) {
+            authChecking = false
+            return@LaunchedEffect
+        }
+        authChecking = true
         try {
             apiRequest("/auth/me", token = authToken)
             val cloudChats = loadCloudChats(authToken)
@@ -278,12 +276,29 @@ fun KosmitaApp() {
                 saveCloudChats(authToken, chats.toList())
             }
         } catch (e: Exception) {
-            val message = e.message.orEmpty()
-            if (message.contains("Sesja wygasła", true) || message.contains("Zaloguj się ponownie", true)) {
-                preferences.edit().remove("auth_token").apply()
-                authToken = ""
+            // If the saved session cannot be verified, return to Google sign-in.
+            preferences.edit().remove("auth_token").apply()
+            authToken = ""
+        } finally {
+            authChecking = false
+        }
+    }
+
+    if (authChecking) {
+        Surface(Modifier.fillMaxSize(), color = Bg) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = Pink)
             }
         }
+        return
+    }
+
+    if (authToken.isBlank()) {
+        GoogleLoginScreen(context as Activity) { token ->
+            preferences.edit().putString("auth_token", token).apply()
+            authToken = token
+        }
+        return
     }
 
     fun persist() {
