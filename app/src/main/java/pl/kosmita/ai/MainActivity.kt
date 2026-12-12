@@ -80,17 +80,21 @@ private suspend fun apiRequest(path: String, method: String = "GET", body: JSONO
 }
 
 private suspend fun getGoogleIdToken(activity: Activity): String {
-    val option = GetGoogleIdOption.Builder()
-        .setServerClientId(GOOGLE_WEB_CLIENT_ID)
-        .setFilterByAuthorizedAccounts(false)
+    val manager = CredentialManager.create(activity)
+    // Explicit Google sign-in option opens the account chooser instead of only
+    // searching for an already-authorized credential silently.
+    val option = com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption.Builder(
+        GOOGLE_WEB_CLIENT_ID
+    ).build()
+    val request = GetCredentialRequest.Builder()
+        .addCredentialOption(option)
         .build()
-    val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
-    val result = CredentialManager.create(activity).getCredential(context = activity, request = request)
+    val result = manager.getCredential(context = activity, request = request)
     val credential = result.credential
     if (credential is CustomCredential && credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
         return GoogleIdTokenCredential.createFrom(credential.data).idToken
     }
-    throw IllegalStateException("Google nie zwrócił tokenu logowania.")
+    throw IllegalStateException("Google nie zwrócił tokenu logowania. Sprawdź, czy na telefonie jest dodane konto Google.")
 }
 
 private suspend fun loadCloudChats(token: String): List<ChatRecord> {
