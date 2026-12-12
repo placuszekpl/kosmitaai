@@ -86,6 +86,8 @@ textarea::placeholder{color:#888194}
     <label for="authPassword">Hasło</label>
     <input id="authPassword" type="password" autocomplete="current-password" minlength="8" maxlength="128" required placeholder="Minimum 8 znaków">
     <button class="auth-submit" id="authSubmit" type="submit">Zaloguj się</button>
+    <div id="googleSignIn" style="display:flex;justify-content:center;margin-top:14px"></div>
+    <div style="text-align:center;color:#9992a9;font-size:11px;margin-top:10px">lub zaloguj się loginem i hasłem</div>
     <button class="auth-switch" id="authSwitch" type="button">Nie masz konta? Zarejestruj się</button>
     <div class="auth-error" id="authError"></div>
   </form>
@@ -127,6 +129,7 @@ textarea::placeholder{color:#888194}
   </div>
 </main>
 </div>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
 const API_URL = 'https://kosmitaai.mazurkazimierz17.workers.dev';
 const STORAGE_KEY = 'kosmitaai_conversations_v2';
@@ -145,6 +148,8 @@ const authTitle = document.querySelector('#authTitle');
 const authSubmit = document.querySelector('#authSubmit');
 const authSwitch = document.querySelector('#authSwitch');
 const authError = document.querySelector('#authError');
+const googleSignIn = document.querySelector('#googleSignIn');
+let googleClientId = '';
 let authToken = localStorage.getItem('kosmitaai_auth_token') || '';
 let authMode = 'login';
 let conversations = [];
@@ -269,6 +274,33 @@ async function loadCloudConversations() {
   renderHistory(); renderConversation();
   if (!conversations.length) newChat();
 }
+async function googleCredentialResponse(response) {
+  authError.textContent = '';
+  try {
+    const result = await fetch(API_URL + '/auth/google', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential: response.credential })
+    });
+    const data = await result.json().catch(() => ({}));
+    if (!result.ok) throw new Error(data.error || 'Logowanie Google nie powiodło się.');
+    await completeLogin(data.token);
+  } catch (error) { authError.textContent = error.message || 'Błąd logowania Google.'; }
+}
+function initializeGoogleSignIn() {
+  if (!googleClientId || !window.google?.accounts?.id) return;
+  google.accounts.id.initialize({ client_id: googleClientId, callback: googleCredentialResponse, auto_select: false });
+  google.accounts.id.renderButton(googleSignIn, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', width: 300 });
+}
+async function loadGoogleSignIn() {
+  try {
+    const response = await fetch(API_URL + '/auth/config');
+    const config = await response.json();
+    googleClientId = config.googleClientId || '';
+    if (!googleClientId) { googleSignIn.innerHTML = '<span style="font-size:11px;color:#9992a9">Logowanie Google będzie dostępne po podłączeniu konfiguracji Google.</span>'; return; }
+    const wait = () => window.google?.accounts?.id ? initializeGoogleSignIn() : setTimeout(wait, 200);
+    wait();
+  } catch (e) { googleSignIn.textContent = 'Logowanie Google chwilowo niedostępne'; }
+}
 async function completeLogin(token) {
   authToken = token;
   localStorage.setItem('kosmitaai_auth_token', token);
@@ -354,6 +386,7 @@ input.addEventListener('input', () => { input.style.height = 'auto'; input.style
 input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } });
 
 restoreLocal();
+loadGoogleSignIn();
 (async function initialize() {
   if (!authToken) { showAuth(true); return; }
   try {
