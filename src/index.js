@@ -107,6 +107,37 @@ async function finishSnapAuth(request, env, cors) {
   await env.DB.prepare("INSERT INTO snap_sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)").bind(await sha256(sessionToken), id, expiresAt, Date.now()).run();
   return json({ token: sessionToken, expiresAt, user: { id, displayName, avatar } }, 200, cors);
 }
+
+async function finishGoogleAuth(request, env, cors) {
+  if (!env.GOOGLE_CLIENT_ID) return json({ error: "Logowanie Google nie jest jeszcze skonfigurowane na serwerze." }, 503, cors);
+  const body = await request.json().catch(() => ({}));
+  const credential = typeof body.credential === "string" ? body.credential : "";
+  if (!credential || credential.length > 10000) return json({ error: "Brak prawidłowego tokenu Google." }, 400, cors);
+  const verifyUrl = new URL("https://oauth2.googleapis.com/tokeninfo");
+  verifyUrl.searchParams.set("id_token", credential);
+  const verifyResponse = await fetch(verifyUrl.toString());
+  const claims = await verifyResponse.json().catch(() => ({}));
+  const expiry = Number(claims.exp || 0);
+  if (!verifyResponse.ok || claims.aud !== env.GOOGLE_CLIENT_ID ||
+      !["accounts.google.com", "https://accounts.google.com"].includes(claims.iss) ||
+      !claims.sub || claims.email_verified !== "true" || expiry <= Math.floor(Date.now() / 1000)) {
+    return json({ error: "Google nie potwierdził tego konta. Spróbuj zalogować się ponownie." }, 401, cors);
+  }
+  const externalId = "google:" + String(claims.sub);
+  const displayName = (typeof claims.name === "string" && claims.name.trim() ? claims.name : (claims.email || "Użytkownik Google")).slice(0, 120);
+  const avatar = typeof claims.picture === "string" && claims.picture.startsWith("https://") ? claims.picture.slice(0, 1000) : "";
+  const existing = await env.DB.prepare("SELECT id FROM snap_users WHERE external_id=?").bind(externalId).first();
+  const id = existing?.id || randomToken(16);
+  await env.DB.prepare(
+    "INSERT INTO snap_users (id, external_id, display_name, avatar, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(external_id) DO UPDATE SET display_name=excluded.display_name, avatar=excluded.avatar, updated_at=excluded.updated_at"
+  ).bind(id, externalId, displayName, avatar, Date.now(), Date.now()).run();
+  const sessionToken = randomToken(32);
+  const expiresAt = Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000;
+  await env.DB.prepare("INSERT INTO snap_sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)")
+    .bind(await sha256(sessionToken), id, expiresAt, Date.now()).run();
+  return json({ token: sessionToken, expiresAt, user: { id, displayName, avatar, provider: "google" } }, 200, cors);
+}
+
 async function listConversationsRoute(request, env, cors) {
   const user = await requireUser(request, env);
   if (!user) return json({ error: "Zaloguj się, aby synchronizować rozmowy." }, 401, cors);
@@ -163,6 +194,8 @@ export default {
     if (origin && cors["Access-Control-Allow-Origin"] === "null") return json({ error: "Niedozwolone źródło żądania." }, 403, cors);
 
     try {
+      if (url.pathname === "/auth/google/config" && request.method === "GET") return env.GOOGLE_CLIENT_ID ? json({ clientId: env.GOOGLE_CLIENT_ID }, 200, cors) : json({ error: "Logowanie Google nie jest jeszcze skonfigurowane na serwerze." }, 503, cors);
+      if (url.pathname === "/auth/google/complete" && request.method === "POST") return await finishGoogleAuth(request, env, cors);
       if (url.pathname === "/auth/snapchat/start" && request.method === "GET") return await startSnapAuth(env);
       if (url.pathname === "/auth/snapchat/complete" && request.method === "POST") return await finishSnapAuth(request, env, cors);
       if (url.pathname === "/auth/logout" && request.method === "POST") return await logoutRoute(request, env, cors);
