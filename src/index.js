@@ -185,6 +185,37 @@ async function logoutRoute(request, env, cors) {
   return json({ ok: true }, 200, cors);
 }
 
+async function transcribeAudioRoute(request, env, cors) {
+  if (!env.AI || typeof env.AI.run !== "function") {
+    return json({ error: "Brak bindingu Workers AI (AI)." }, 503, cors);
+  }
+  const form = await request.formData();
+  const audio = form.get("audio");
+  if (!(audio instanceof File) || !audio.size) {
+    return json({ error: "Nie otrzymałem nagrania. Spróbuj ponownie." }, 400, cors);
+  }
+  if (audio.size > 8 * 1024 * 1024) {
+    return json({ error: "Nagranie jest za długie. Nagraj krótszą wiadomość." }, 413, cors);
+  }
+  if (!audio.type.startsWith("audio/")) {
+    return json({ error: "Nieprawidłowy format nagrania." }, 400, cors);
+  }
+  const bytes = new Uint8Array(await audio.arrayBuffer());
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  const result = await env.AI.run("@cf/openai/whisper-large-v3-turbo", {
+    audio: btoa(binary),
+    task: "transcribe",
+    language: "pl"
+  });
+  const transcript = typeof result?.text === "string" ? result.text.trim() : "";
+  if (!transcript) return json({ error: "Nie udało się rozpoznać mowy. Spróbuj nagrać ponownie." }, 422, cors);
+  return json({ text: transcript }, 200, cors);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -194,6 +225,7 @@ export default {
     if (origin && cors["Access-Control-Allow-Origin"] === "null") return json({ error: "Niedozwolone źródło żądania." }, 403, cors);
 
     try {
+      if (url.pathname === "/transcribe" && request.method === "POST") return await transcribeAudioRoute(request, env, cors);
       if (url.pathname === "/auth/google/config" && request.method === "GET") return env.GOOGLE_CLIENT_ID ? json({ clientId: env.GOOGLE_CLIENT_ID }, 200, cors) : json({ error: "Logowanie Google nie jest jeszcze skonfigurowane na serwerze." }, 503, cors);
       if (url.pathname === "/auth/google/complete" && request.method === "POST") return await finishGoogleAuth(request, env, cors);
       if (url.pathname === "/auth/snapchat/start" && request.method === "GET") return await startSnapAuth(env);
