@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111019">
+<title>Kończenie połączenia — KosmitaAI</title>
+<style>
+:root{color-scheme:dark;--bg:#111019;--panel:#191723;--text:#f4f0fa;--muted:#aaa1b7;--accent:#c5a5ff}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 50% 35%,#241832,var(--bg) 62%);color:var(--text);font:15px/1.6 "Segoe UI",system-ui,sans-serif}
+main{width:min(440px,100%);padding:30px 24px;text-align:center;background:var(--panel);border:1px solid #393044;border-radius:20px;box-shadow:0 24px 80px #0008}
+.mark{font-size:42px;color:var(--accent);margin-bottom:10px}
+h1{font-size:22px;margin:0 0 8px}
+p{color:var(--muted);margin:0}
+#status{margin-top:16px;color:var(--accent);font-size:13px}
+button{margin-top:20px;padding:11px 16px;border:1px solid #594476;background:#302644;color:#fff;border-radius:10px;font-weight:700;cursor:pointer}
+#snapLoginButton{position:absolute;left:-10000px;top:0;width:1px;height:1px;overflow:hidden}
+</style>
+</head>
+<body>
+<main>
+<div class="mark">✦</div>
+<h1>Łączenie z KosmitaAI</h1>
+<p>Kończymy bezpieczne połączenie z kontem Snapchat.</p>
+<div id="status" role="status" aria-live="polite">Oczekiwanie na potwierdzenie Snapchata…</div>
+<div id="snapLoginButton" aria-hidden="true"></div>
+<button id="closeWindow" type="button" hidden>Zamknij to okno</button>
+</main>
+<script>
+(function () {
+  'use strict';
+  const CLIENT_ID = '2edd7bee-5066-40f9-8de0-50f56e477575';
+  const REDIRECT_URI = window.location.origin + '/snapchat/callback/';
+  const statusEl = document.getElementById('status');
+  const closeButton = document.getElementById('closeWindow');
+
+  function setStatus(message) { statusEl.textContent = message; }
+
+  function complete(profile) {
+    const message = { type: 'KOSMITAAI_SNAP_AUTH_SUCCESS', profile: profile };
+    let sent = false;
+
+    try {
+      if (window.opener && !window.opener.closed) {
+        window.opener.postMessage(message, window.location.origin);
+        sent = true;
+      }
+    } catch (error) {
+      console.warn('Snapchat opener message could not be sent.', error);
+    }
+
+    try {
+      if ('BroadcastChannel' in window) {
+        const channel = new BroadcastChannel('kosmitaai-snap-auth-v1');
+        channel.postMessage(message);
+        channel.close();
+        sent = true;
+      }
+    } catch (error) {
+      console.warn('Snapchat BroadcastChannel message could not be sent.', error);
+    }
+
+    if (sent) {
+      setStatus('Konto połączone! To okno powinno zamknąć się automatycznie.');
+      setTimeout(function () { window.close(); }, 500);
+    } else {
+      setStatus('Konto połączone. Wróć do karty KosmitaAI. Możesz zamknąć to okno.');
+      closeButton.hidden = false;
+    }
+  }
+
+  window.snapKitInit = function () {
+    if (!window.snap || !window.snap.loginkit) {
+      setStatus('Nie udało się uruchomić Snap Kit. Wróć do KosmitaAI i spróbuj ponownie.');
+      closeButton.hidden = false;
+      return;
+    }
+    try {
+      window.snap.loginkit.mountButton('snapLoginButton', {
+        clientId: CLIENT_ID,
+        redirectURI: REDIRECT_URI,
+        scopeList: ['user.display_name', 'user.bitmoji.avatar'],
+        handleResponseCallback: function () {
+          setStatus('Pobieranie nazwy i Bitmoji…');
+          window.snap.loginkit.fetchUserInfo().then(function (result) {
+            const me = result && result.data && result.data.me ? result.data.me : {};
+            const profile = {
+              displayName: typeof me.displayName === 'string' ? me.displayName : '',
+              avatar: me.bitmoji && typeof me.bitmoji.avatar === 'string' ? me.bitmoji.avatar : ''
+            };
+            if (!profile.displayName && !profile.avatar) {
+              throw new Error('Snapchat nie zwrócił danych profilu.');
+            }
+            complete(profile);
+          }).catch(function (error) {
+            console.error('Snapchat callback:', error);
+            setStatus('Nie udało się pobrać profilu. Wróć do KosmitaAI i spróbuj ponownie.');
+            closeButton.hidden = false;
+          });
+        }
+      });
+    } catch (error) {
+      console.error('Snapchat callback initialization:', error);
+      setStatus('Nie udało się zakończyć logowania. Wróć do KosmitaAI i spróbuj ponownie.');
+      closeButton.hidden = false;
+    }
+  };
+
+  closeButton.addEventListener('click', function () { window.close(); });
+
+  const script = document.createElement('script');
+  script.src = 'https://sdk.snapkit.com/js/v1/login.js';
+  script.async = true;
+  script.onerror = function () {
+    setStatus('Nie można połączyć się z Snap Kit. Wróć do KosmitaAI i spróbuj ponownie.');
+    closeButton.hidden = false;
+  };
+  document.head.appendChild(script);
+})();
+</script>
+</body>
+</html>
