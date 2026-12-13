@@ -286,7 +286,7 @@ async function sendMessage(event) {
   save(); renderHistory(); addBubble(text, 'user');
   setBusy(true); setStatus('KosmitaAI przygotowuje odpowiedź…', 'busy');
   const pending = addBubble('✦ Myślę…', 'assistant');
-  if (text.toLocaleLowerCase('pl-PL') === 'ile to 1+1') {
+  if (/^ile\s+to\s*1\s*\+\s*1\s*[?!.,]*$/i.test(text.trim())) {
     const answer = 'przepraszam ale mój leniwy tworca nie chce ruszyc dupy i nie wiem';
     pending.textContent = answer;
     addShareButton(pending.parentElement, answer);
