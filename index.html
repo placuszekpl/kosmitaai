@@ -391,6 +391,7 @@ async function sendMessage(event) {
     pending.textContent = answer;
     addShareButton(pending.parentElement, answer);
     speakAnswer(answer);
+    speakAnswer(answer);
     c.contents.push({ role: 'model', parts: [{ text: answer }] });
     c.contents = c.contents.slice(-20); c.updated = Date.now();
     save(); renderHistory(); setStatus('Gotowy do rozmowy', 'good');
@@ -408,6 +409,7 @@ async function sendMessage(event) {
     const answer = typeof data.text === 'string' && data.text.trim() ? data.text.trim() : 'Model AI zwrócił pustą odpowiedź.';
     pending.textContent = answer;
     addShareButton(pending.parentElement, answer);
+    speakAnswer(answer);
     c.contents.push({ role: 'model', parts: [{ text: answer }] });
     c.contents = c.contents.slice(-20); c.updated = Date.now();
     save(); renderHistory(); setStatus('Gotowy do rozmowy', 'good');
