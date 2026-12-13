@@ -4,6 +4,7 @@
   // Public Snap Kit Client ID shared by all KosmitaAI users.
   const SNAP_CLIENT_ID = '2edd7bee-5066-40f9-8de0-50f56e477575';
   const PROFILE_KEY = 'kosmitaai_snap_profile_v1';
+  const HANDOFF_KEY = 'kosmitaai_snap_pending_profile_v1';
   const REDIRECT_URI = window.location.origin + '/snapchat/callback/';
 
   const style = document.createElement('style');
@@ -136,6 +137,24 @@
       }
     });
   }
+
+  function consumeSnapHandoff(raw) {
+    if (!raw) return;
+    try {
+      const pending = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (!pending || pending.expiresAt < Date.now() || !pending.profile) return;
+      receiveSnapProfile(pending.profile);
+      try { localStorage.removeItem(HANDOFF_KEY); } catch (_) {}
+    } catch (error) {
+      console.warn('Could not read Snapchat handoff.', error);
+    }
+  }
+
+  window.addEventListener('storage', event => {
+    if (event.key === HANDOFF_KEY && event.newValue) consumeSnapHandoff(event.newValue);
+  });
+
+  try { consumeSnapHandoff(localStorage.getItem(HANDOFF_KEY)); } catch (_) {}
 
   function mountSnapLoginButton() {
     const clientId = getClientId();
