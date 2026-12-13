@@ -286,10 +286,15 @@ function setBusy(value) { busy = value; send.disabled = value; input.disabled = 
 function stopVoice() {
   voiceMode = false;
   voiceSending = false;
-  if (recognition) {
-    try { recognition.onend = null; recognition.stop(); } catch (e) {}
-    recognition = null;
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    try { mediaRecorder.onstop = null; mediaRecorder.stop(); } catch (e) {}
   }
+  mediaRecorder = null;
+  if (mediaStream) {
+    mediaStream.getTracks().forEach(track => track.stop());
+    mediaStream = null;
+  }
+  audioChunks = [];
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   voiceBtn.classList.remove('active');
   voiceBtn.textContent = '🎙️';
@@ -297,51 +302,73 @@ function stopVoice() {
   setStatus('Tryb głosowy wyłączony');
 }
 
-function startVoiceListening() {
-  if (!voiceMode || busy) return;
-  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SpeechRecognition) {
+async function startVoiceListening() {
+  if (!voiceMode || busy || mediaRecorder) return;
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
     stopVoice();
-    setStatus('Ta przeglądarka nie obsługuje rozpoznawania mowy', 'bad');
+    setStatus('Ta przeglądarka nie obsługuje nagrywania głosu', 'bad');
     return;
   }
   try {
-    recognition = new SpeechRecognition();
-    recognition.lang = 'pl-PL';
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
-    recognition.onstart = () => setStatus('Słucham Cię…', 'busy');
-    recognition.onresult = event => {
-      const transcript = Array.from(event.results || [])
-        .map(result => result[0] && result[0].transcript ? result[0].transcript : '')
-        .join(' ').trim();
-      if (transcript) {
+    setStatus('Proszę o dostęp do mikrofonu…', 'busy');
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (!voiceMode) {
+      stream.getTracks().forEach(track => track.stop());
+      return;
+    }
+    mediaStream = stream;
+    const preferredType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+      ? 'audio/webm;codecs=opus'
+      : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '');
+    mediaRecorder = new MediaRecorder(stream, preferredType ? { mimeType: preferredType } : {});
+    audioChunks = [];
+    mediaRecorder.ondataavailable = event => {
+      if (event.data && event.data.size) audioChunks.push(event.data);
+    };
+    mediaRecorder.onerror = () => {
+      setStatus('Nie udało się nagrać głosu', 'bad');
+    };
+    mediaRecorder.onstop = async () => {
+      const recorder = mediaRecorder;
+      mediaRecorder = null;
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(track => track.stop());
+        mediaStream = null;
+      }
+      if (!voiceMode) return;
+      const mimeType = recorder?.mimeType || 'audio/webm';
+      const audioBlob = new Blob(audioChunks, { type: mimeType });
+      audioChunks = [];
+      if (!audioBlob.size) {
+        setStatus('Nie wykryto nagrania. Spróbuj ponownie.', 'bad');
+        startVoiceListening();
+        return;
+      }
+      try {
+        setStatus('Rozpoznaję Twoją wypowiedź…', 'busy');
+        const formData = new FormData();
+        formData.append('audio', audioBlob, 'kosmita-voice.webm');
+        const response = await fetch(API_URL + '/transcribe', { method: 'POST', body: formData });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Nie udało się rozpoznać mowy.');
+        const transcript = typeof data.text === 'string' ? data.text.trim() : '';
+        if (!transcript) throw new Error('Nie usłyszałem wypowiedzi. Spróbuj ponownie.');
         input.value = transcript;
-        voiceSending = true;
-        setStatus('Wysyłam Twoją wiadomość…', 'busy');
+        sendMessage();
+      } catch (error) {
+        setStatus(error.message || 'Błąd rozpoznawania mowy', 'bad');
+        if (voiceMode) setTimeout(() => startVoiceListening(), 900);
       }
     };
-    recognition.onerror = event => {
-      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-        voiceMode = false;
-        voiceBtn.classList.remove('active');
-        voiceBtn.textContent = '🎙️';
-        setStatus('Zezwól stronie na dostęp do mikrofonu', 'bad');
-      } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
-        setStatus('Nie udało się rozpoznać mowy', 'bad');
-      }
-    };
-    recognition.onend = () => {
-      const shouldSend = voiceSending && voiceMode;
-      voiceSending = false;
-      recognition = null;
-      if (shouldSend) sendMessage();
-      else if (voiceMode && !busy) setStatus('Mikrofon gotowy');
-    };
-    recognition.start();
+    mediaRecorder.start();
+    voiceBtn.textContent = '⏹️';
+    voiceBtn.setAttribute('aria-label', 'Zakończ nagrywanie i wyślij');
+    setStatus('Nagrywam — kliknij ⏹️, gdy skończysz mówić', 'busy');
   } catch (error) {
-    recognition = null;
-    setStatus('Nie udało się uruchomić mikrofonu', 'bad');
+    stopVoice();
+    setStatus(error.name === 'NotAllowedError'
+      ? 'Zezwól stronie na korzystanie z mikrofonu'
+      : 'Nie udało się uruchomić mikrofonu', 'bad');
   }
 }
 
@@ -362,16 +389,22 @@ function speakAnswer(text) {
 }
 
 voiceBtn.addEventListener('click', () => {
-  if (voiceMode) {
-    stopVoice();
+  if (!voiceMode) {
+    voiceMode = true;
+    voiceBtn.classList.add('active');
+    voiceBtn.textContent = '🎙️';
+    voiceBtn.setAttribute('aria-label', 'Włącz rozmowę głosową');
+    startVoiceListening();
     return;
   }
-  voiceMode = true;
-  voiceBtn.classList.add('active');
-  voiceBtn.textContent = '⏹️';
-  voiceBtn.setAttribute('aria-label', 'Zatrzymaj rozmowę głosową');
-  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-  startVoiceListening();
+  if (mediaRecorder && mediaRecorder.state === 'recording') {
+    voiceBtn.textContent = '…';
+    voiceBtn.setAttribute('aria-label', 'Przetwarzam nagranie');
+    setStatus('Przetwarzam nagranie…', 'busy');
+    mediaRecorder.stop();
+    return;
+  }
+  stopVoice();
 });
 async function sendMessage(event) {
   event?.preventDefault();
@@ -390,7 +423,6 @@ async function sendMessage(event) {
     const answer = 'przepraszam ale mój leniwy tworca nie chce ruszyc dupy i nie wiem';
     pending.textContent = answer;
     addShareButton(pending.parentElement, answer);
-    speakAnswer(answer);
     speakAnswer(answer);
     c.contents.push({ role: 'model', parts: [{ text: answer }] });
     c.contents = c.contents.slice(-20); c.updated = Date.now();
