@@ -165,7 +165,7 @@ let historyQuery = '';
 const personalitySelect = document.querySelector('#personalitySelect');
 const webToggle = document.querySelector('#webToggle');
 const personalityLabels = { friendly:'Przyjazny', funny:'Zabawny', expert:'Ekspert', teacher:'Nauczyciel', concise:'Konkretny' };
-personalitySelect.value = personalityLabels[selectedPersonality] ? selectedPersonality : 'friendly';
+personalitySelect.value = (personalityLabels[selectedPersonality] || selectedPersonality === 'custom') ? selectedPersonality : 'friendly';
 selectedPersonality = personalitySelect.value;
 function updateWebToggle() {
   webToggle.textContent = webSearchEnabled ? '🌐 Szukaj: ON' : '🌐 Szukaj: OFF';
@@ -174,7 +174,7 @@ function updateWebToggle() {
 }
 personalitySelect.addEventListener('change', () => {
   selectedPersonality = personalitySelect.value;
-  if (selectedPersonality === 'custom') { const style = prompt('Opisz własną osobowość KosmitaAI:'); if (!style || !style.trim()) { selectedPersonality='friendly'; personalitySelect.value='friendly'; return; } localStorage.setItem('kosmitaai_custom_personality',style.trim().slice(0,500)); setStatus('Własna osobowość zapisana','good'); return; }
+  if (selectedPersonality === 'custom') { const style = prompt('Opisz własną osobowość KosmitaAI:'); if (!style || !style.trim()) { selectedPersonality='friendly'; personalitySelect.value='friendly'; return; } localStorage.setItem('kosmitaai_custom_personality',style.trim().slice(0,500)); localStorage.setItem('kosmitaai_personality','custom'); setStatus('Własna osobowość zapisana','good'); return; }
   localStorage.setItem('kosmitaai_personality', selectedPersonality);
   setStatus('Osobowość: ' + personalityLabels[selectedPersonality], 'good');
 });
