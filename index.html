@@ -123,7 +123,59 @@ function saveLocal() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(conversations)); }
   catch (e) { setStatus('Nie udało się zapisać historii', 'bad'); }
 }
-function save() { saveLocal(); }
+let cloudSyncTimer = null;
+function authToken() { return localStorage.getItem('kosmitaai_auth_token_v1') || ''; }
+function queueCloudSync() {
+  if (!authToken()) return;
+  clearTimeout(cloudSyncTimer);
+  cloudSyncTimer = setTimeout(syncToCloud, 650);
+}
+async function syncToCloud() {
+  const token = authToken();
+  if (!token) return;
+  try {
+    const response = await fetch(API_URL + '/api/conversations', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+      body: JSON.stringify({ conversations })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Nie udało się zsynchronizować historii.');
+    setStatus('Historia zapisana w chmurze', 'good');
+  } catch (error) {
+    setStatus('Błąd synchronizacji: ' + (error.message || 'spróbuj ponownie'), 'bad');
+  }
+}
+async function syncFromCloud() {
+  const token = authToken();
+  if (!token) return;
+  setStatus('Pobieram historię z chmury…', 'busy');
+  try {
+    const response = await fetch(API_URL + '/api/conversations', {
+      headers: { 'Authorization': 'Bearer ' + token }
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Nie udało się pobrać historii.');
+    const merged = new Map();
+    [...(Array.isArray(data.conversations) ? data.conversations : []), ...conversations].forEach(c => {
+      if (!c || typeof c.id !== 'string' || !Array.isArray(c.contents)) return;
+      const previous = merged.get(c.id);
+      if (!previous || (Number(c.updated) || 0) >= (Number(previous.updated) || 0)) merged.set(c.id, c);
+    });
+    conversations = Array.from(merged.values()).sort((a,b)=>(a.updated||0)-(b.updated||0)).slice(-100);
+    if (!conversations.some(c => c.id === activeId)) activeId = conversations.length ? conversations[conversations.length - 1].id : null;
+    if (!current()) {
+      activeId = makeId();
+      conversations.push({ id: activeId, title: 'Nowa rozmowa', contents: [], updated: Date.now() });
+    }
+    saveLocal(); renderHistory(); renderConversation();
+    await syncToCloud();
+    setStatus('Historia zsynchronizowana', 'good');
+  } catch (error) {
+    setStatus('Synchronizacja nieudana: ' + (error.message || 'spróbuj ponownie'), 'bad');
+  }
+}
+function save() { saveLocal(); queueCloudSync(); }
 function renderHistory() {
   historyList.innerHTML = '';
   conversations.slice().reverse().forEach(c => {
@@ -258,6 +310,12 @@ input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) {
 
 restoreLocal();
 if (!current()) newChat();
+window.addEventListener('kosmita-auth-changed', () => {
+  if (authToken()) syncFromCloud();
+  else setStatus('Historia zapisywana tylko na tym urządzeniu');
+});
+window.addEventListener('online', () => { if (authToken()) syncFromCloud(); });
+if (authToken()) syncFromCloud();
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 </script>
 <script src="/snapchat.js" defer></script>
