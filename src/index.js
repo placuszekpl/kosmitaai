@@ -1,27 +1,160 @@
 const MODEL = "@cf/zai-org/glm-4.7-flash";
-const ALLOWED_ORIGIN = /^https:\/\/(?:[a-z0-9-]+\.)*vercel\.app$/i;
+const ALLOWED_ORIGINS = new Set(["https://kosmitaai.vercel.app", "http://localhost:3000"]);
+const SNAP_CLIENT_ID = "2edd7bee-5066-40f9-8de0-50f56e477575";
+const SNAP_REDIRECT_URI = "https://kosmitaai.vercel.app/snapchat/callback/";
+const SNAP_AUTH_URL = "https://accounts.snapchat.com/accounts/oauth2/auth";
+const SNAP_TOKEN_URL = "https://accounts.snapchat.com/accounts/oauth2/token";
+const SNAP_ME_URL = "https://kit.snapchat.com/v1/me";
+const SESSION_DAYS = 30;
 
 function corsHeaders(origin) {
-  const allowed = !origin || ALLOWED_ORIGIN.test(origin) || origin === "http://localhost:3000";
+  const allowed = ALLOWED_ORIGINS.has(origin);
   return {
-    "Access-Control-Allow-Origin": !origin ? "*" : (allowed ? origin : "null"),
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Origin": allowed ? origin : "null",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Max-Age": "86400",
     "Vary": "Origin"
   };
 }
 function json(data, status, headers = {}) {
-  return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", ...headers } });
+  return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...headers } });
+}
+function randomToken(bytes = 32) {
+  const data = new Uint8Array(bytes);
+  crypto.getRandomValues(data);
+  return Array.from(data, b => b.toString(16).padStart(2, "0")).join("");
+}
+async function sha256(value) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+}
+function redirect(url) {
+  return new Response(null, { status: 302, headers: { Location: url, "Cache-Control": "no-store" } });
+}
+async function requireUser(request, env) {
+  const header = request.headers.get("Authorization") || "";
+  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+  if (!token || token.length < 40) return null;
+  const tokenHash = await sha256(token);
+  const row = await env.DB.prepare(
+    "SELECT u.id, u.display_name, u.avatar FROM snap_users u JOIN snap_sessions s ON s.user_id=u.id WHERE s.token_hash=? AND s.expires_at>?"
+  ).bind(tokenHash, Date.now()).first();
+  return row || null;
+}
+async function startSnapAuth(env) {
+  if (!env.SNAP_CLIENT_SECRET) return new Response("Snapchat logowanie wymaga skonfigurowania sekretu po stronie Cloudflare.", { status: 503 });
+  const state = randomToken(32);
+  await env.DB.prepare("INSERT INTO snap_oauth_states (state_hash, expires_at) VALUES (?, ?)").bind(await sha256(state), Date.now() + 10 * 60 * 1000).run();
+  const url = new URL(SNAP_AUTH_URL);
+  url.searchParams.set("client_id", SNAP_CLIENT_ID);
+  url.searchParams.set("redirect_uri", SNAP_REDIRECT_URI);
+  url.searchParams.set("response_type", "code");
+  url.searchParams.set("scope", [
+    "https://auth.snapchat.com/oauth2/api/user.external_id",
+    "https://auth.snapchat.com/oauth2/api/user.display_name",
+    "https://auth.snapchat.com/oauth2/api/user.bitmoji.avatar"
+  ].join(" "));
+  url.searchParams.set("state", state);
+  return redirect(url.toString());
+}
+async function finishSnapAuth(request, env, cors) {
+  if (!env.SNAP_CLIENT_SECRET) return json({ error: "Brak konfiguracji logowania Snapchat na serwerze." }, 503, cors);
+  const body = await request.json().catch(() => ({}));
+  const code = typeof body.code === "string" ? body.code : "";
+  const state = typeof body.state === "string" ? body.state : "";
+  if (!code || !state || code.length > 2048 || state.length > 256) return json({ error: "Nieprawidłowa odpowiedź logowania Snapchat." }, 400, cors);
+
+  const stateHash = await sha256(state);
+  const savedState = await env.DB.prepare("SELECT state_hash FROM snap_oauth_states WHERE state_hash=? AND expires_at>?").bind(stateHash, Date.now()).first();
+  if (!savedState) return json({ error: "Sesja logowania wygasła lub jest nieprawidłowa. Spróbuj ponownie." }, 400, cors);
+  await env.DB.prepare("DELETE FROM snap_oauth_states WHERE state_hash=?").bind(stateHash).run();
+
+  const basic = btoa(SNAP_CLIENT_ID + ":" + env.SNAP_CLIENT_SECRET);
+  const tokenResponse = await fetch(SNAP_TOKEN_URL, {
+    method: "POST",
+    headers: { "Authorization": "Basic " + basic, "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "authorization_code", redirect_uri: SNAP_REDIRECT_URI, code })
+  });
+  const tokenData = await tokenResponse.json().catch(() => ({}));
+  if (!tokenResponse.ok || !tokenData.access_token) {
+    return json({ error: "Snapchat nie zaakceptował logowania. Sprawdź Client Secret i adres przekierowania." }, 401, cors);
+  }
+
+  const meResponse = await fetch(SNAP_ME_URL, {
+    method: "POST",
+    headers: { "Authorization": "Bearer " + tokenData.access_token, "Content-Type": "application/json" },
+    body: JSON.stringify({ query: "{me{externalId displayName bitmoji{avatar}}}" })
+  });
+  const meData = await meResponse.json().catch(() => ({}));
+  const me = meData?.data?.me;
+  if (!meResponse.ok || !me || typeof me.externalId !== "string" || !me.externalId || meData.errors?.length) {
+    return json({ error: "Nie udało się potwierdzić konta Snapchat. Upewnij się, że uprawnienie external_id jest włączone." }, 401, cors);
+  }
+
+  const userId = randomToken(16);
+  const displayName = typeof me.displayName === "string" ? me.displayName.slice(0, 120) : "Użytkownik Snapchata";
+  const avatar = typeof me.bitmoji?.avatar === "string" && me.bitmoji.avatar.startsWith("https://") ? me.bitmoji.avatar.slice(0, 2000) : "";
+  const existing = await env.DB.prepare("SELECT id FROM snap_users WHERE external_id=?").bind(me.externalId).first();
+  const id = existing?.id || userId;
+  await env.DB.prepare(
+    "INSERT INTO snap_users (id, external_id, display_name, avatar, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(external_id) DO UPDATE SET display_name=excluded.display_name, avatar=excluded.avatar, updated_at=excluded.updated_at"
+  ).bind(id, me.externalId, displayName, avatar, Date.now(), Date.now()).run();
+
+  const sessionToken = randomToken(32);
+  const expiresAt = Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000;
+  await env.DB.prepare("INSERT INTO snap_sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)").bind(await sha256(sessionToken), id, expiresAt, Date.now()).run();
+  return json({ token: sessionToken, expiresAt, user: { id, displayName, avatar } }, 200, cors);
+}
+async function conversationsRoute(request, env, cors) {
+  const user = await requireUser(request, env);
+  if (!user) return json({ error: "Zaloguj się przez Snapchat, aby korzystać z synchronizacji." }, 401, cors);
+  if (request.method === "GET") {
+    const result = await env.DB.prepare("SELECT id, title, contents, updated FROM snap_conversations WHERE user_id=? ORDER BY updated DESC LIMIT 100").bind(user.id).all();
+    const conversations = (result.results || []).map(row => {
+      let contents = [];
+      try { contents = JSON.parse(row.contents); } catch (_) {}
+      return { id: row.id, title: row.title, contents, updated: row.updated };
+    });
+    return json({ conversations }, 200, cors);
+  }
+  if (request.method === "PUT") {
+    const body = await request.json().catch(() => ({}));
+    if (!Array.isArray(body.conversations) || body.conversations.length > 100) return json({ error: "Nieprawidłowa lista rozmów (maksymalnie 100)." }, 400, cors);
+    const rows = [];
+    for (const c of body.conversations) {
+      if (!c || typeof c.id !== "string" || c.id.length > 80 || !Array.isArray(c.contents) || c.contents.length > 20) continue;
+      const title = typeof c.title === "string" ? c.title.slice(0, 120) : "Rozmowa";
+      const updated = Number.isFinite(c.updated) ? Math.trunc(c.updated) : Date.now();
+      const contents = JSON.stringify(c.contents).slice(0, 120000);
+      if (contents.length >= 120000) continue;
+      rows.push({ id: c.id, title, updated, contents });
+    }
+    const statements = [env.DB.prepare("DELETE FROM snap_conversations WHERE user_id=?").bind(user.id)];
+    for (const c of rows) {
+      statements.push(env.DB.prepare("INSERT INTO snap_conversations (id, user_id, title, contents, updated) VALUES (?, ?, ?, ?, ?)").bind(c.id, user.id, c.title, c.contents, c.updated));
+    }
+    await env.DB.batch(statements);
+    return json({ saved: rows.length }, 200, cors);
+  }
+  return json({ error: "Niedozwolona metoda." }, 405, cors);
 }
 
 export default {
   async fetch(request, env) {
+    const url = new URL(request.url);
     const origin = request.headers.get("Origin") || "";
     const cors = corsHeaders(origin);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
-    if (cors["Access-Control-Allow-Origin"] === "null") return json({ error: "Niedozwolone źródło żądania." }, 403, cors);
-    if (request.method !== "POST") return json({ error: "Dozwolone jest tylko POST." }, 405, cors);
+    if (origin && cors["Access-Control-Allow-Origin"] === "null") return json({ error: "Niedozwolone źródło żądania." }, 403, cors);
+
     try {
+      if (url.pathname === "/auth/snapchat/start" && request.method === "GET") return await startSnapAuth(env);
+      if (url.pathname === "/auth/snapchat/complete" && request.method === "POST") return await finishSnapAuth(request, env, cors);
+      if (url.pathname === "/api/conversations" && (request.method === "GET" || request.method === "PUT")) return await conversationsRoute(request, env, cors);
+      if (url.pathname !== "/" && url.pathname !== "/chat" ) return json({ error: "Nie znaleziono endpointu." }, 404, cors);
+      if (request.method !== "POST") return json({ error: "Dozwolone jest tylko POST." }, 405, cors);
+
       const body = await request.json();
       const contents = body?.contents;
       if (!Array.isArray(contents) || !contents.length) return json({ error: "Napisz najpierw wiadomość." }, 400, cors);
