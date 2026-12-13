@@ -185,6 +185,46 @@ async function logoutRoute(request, env, cors) {
   return json({ ok: true }, 200, cors);
 }
 
+function decodeHtml(value) {
+  return String(value || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+}
+function stripHtml(value) {
+  return decodeHtml(String(value || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ")).trim();
+}
+async function searchWeb(query) {
+  const clean = String(query || "").trim().slice(0, 200);
+  if (!clean) return [];
+  const response = await fetch("https://html.duckduckgo.com/html/?q=" + encodeURIComponent(clean), {
+    headers: { "User-Agent": "Mozilla/5.0 (compatible; KosmitaAI/1.0)", "Accept": "text/html" }
+  });
+  if (!response.ok) throw new Error("Wyszukiwarka nie odpowiedziała (" + response.status + ").");
+  const html = await response.text();
+  const results = [];
+  const pattern = /<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+  let match;
+  while ((match = pattern.exec(html)) && results.length < 5) {
+    let href = decodeHtml(match[1]);
+    try {
+      const parsed = new URL(href, "https://duckduckgo.com");
+      const redirectUrl = parsed.searchParams.get("uddg");
+      if (redirectUrl) href = redirectUrl;
+    } catch (_) {}
+    if (!/^https?:\/\//i.test(href) || /duckduckgo\.com/i.test(href)) continue;
+    const title = stripHtml(match[2]).slice(0, 180);
+    const after = html.slice(pattern.lastIndex, pattern.lastIndex + 1200);
+    const snippetMatch = after.match(/class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\//);
+    const snippet = snippetMatch ? stripHtml(snippetMatch[1]).slice(0, 500) : "";
+    if (title && !results.some(item => item.url === href)) results.push({ title, url: href, snippet });
+  }
+  return results;
+}
+const PERSONALITIES = {
+  friendly: "Bądź ciepły, przyjazny i naturalny. Wyjaśniaj jasno i wspierająco.",
+  funny: "Bądź lekko zabawny, energiczny i używaj humoru, ale nie kosztem użytkownika ani jasności.",
+  expert: "Zachowuj się jak rzeczowy ekspert: analizuj dokładnie, wyjaśniaj mechanizmy i zaznaczaj niepewność.",
+  teacher: "Zachowuj się jak cierpliwy nauczyciel: tłumacz krok po kroku prostym językiem i podawaj przykłady.",
+  concise: "Odpowiadaj krótko, konkretnie i bez zbędnych dygresji."
+};
 async function transcribeAudioRoute(request, env, cors) {
   if (!env.AI || typeof env.AI.run !== "function") {
     return json({ error: "Brak bindingu Workers AI (AI)." }, 503, cors);
@@ -241,14 +281,33 @@ export default {
       if (!Array.isArray(contents) || !contents.length) return json({ error: "Napisz najpierw wiadomość." }, 400, cors);
       if (contents.length > 20) return json({ error: "Rozmowa jest za długa. Rozpocznij nową." }, 400, cors);
       if (!env.AI || typeof env.AI.run !== "function") return json({ error: "Brak bindingu Workers AI (AI)." }, 503, cors);
+      const personality = typeof body.personality === "string" && PERSONALITIES[body.personality] ? body.personality : "friendly";
       const messages = [
-        { role: "system", content: "Jesteś Kosmita AI, pomocnym asystentem. Odpowiadaj po polsku, jasno, życzliwie i zgodnie z zasadami bezpieczeństwa." },
+        { role: "system", content: "Jesteś Kosmita AI, pomocnym asystentem. Odpowiadaj po polsku i zgodnie z zasadami bezpieczeństwa. " + PERSONALITIES[personality] },
         ...contents.map(item => ({
           role: item.role === "model" || item.role === "assistant" ? "assistant" : "user",
           content: Array.isArray(item.parts) ? item.parts.map(p => typeof p.text === "string" ? p.text : "").join("\\n").slice(0, 6000) : String(item.content || "").slice(0, 6000)
         })).filter(m => m.content.trim())
       ];
       if (messages.length < 2) return json({ error: "Wiadomość jest pusta." }, 400, cors);
+      let sources = [];
+      if (body.webSearch === true) {
+        const lastUserMessage = [...messages].reverse().find(message => message.role === "user")?.content || "";
+        try {
+          sources = await searchWeb(lastUserMessage);
+          if (sources.length) {
+            const searchContext = sources.map((source, index) =>
+              "[" + (index + 1) + "] " + source.title + "\nURL: " + source.url + "\n" + source.snippet
+            ).join("\n\n");
+            messages.splice(1, 0, {
+              role: "system",
+              content: "Wyszukano aktualne materiały internetowe. Odpowiedz na podstawie tych wyników, jeśli są przydatne. Nie wymyślaj faktów ani źródeł. Przy twierdzeniach opartych na wynikach oznacz źródło numerem [1], [2] itd. Jeśli wyniki nie wystarczają, powiedz to.\n\n" + searchContext
+            });
+          }
+        } catch (searchError) {
+          sources = [];
+        }
+      }
       const result = await env.AI.run(MODEL, {
         messages, max_completion_tokens: 1400, temperature: 0.7,
         chat_template_kwargs: { enable_thinking: false }, response_format: { type: "text" }
@@ -259,7 +318,7 @@ export default {
         choice?.text, result?.result?.response, result?.result?.output_text];
       const answer = candidates.find(v => typeof v === "string" && v.trim())?.trim() || "";
       if (!answer) return json({ error: "Model AI zwrócił pustą odpowiedź." }, 502, cors);
-      return json({ text: answer }, 200, cors);
+      return json({ text: answer, sources }, 200, cors);
     } catch (error) {
       return json({ error: "Błąd serwera: " + (typeof error?.message === "string" ? error.message.slice(0, 200) : "Nieznany błąd") }, 500, cors);
     }
