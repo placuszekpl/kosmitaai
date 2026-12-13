@@ -25,7 +25,9 @@ button,textarea{font:inherit}
 .history-list{overflow:auto;max-height:34vh}
 .history-item{display:flex;gap:8px;align-items:center;padding:9px 10px;border-radius:8px;color:#c9c2d3;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
 .history-item:hover,.history-item.active{background:#24202f;color:var(--white)}
-.history-item span{overflow:hidden;text-overflow:ellipsis}
+.history-item span{overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.history-delete{flex:0 0 auto;border:0;background:transparent;color:#93899f;border-radius:6px;padding:4px 6px;cursor:pointer;font-size:13px;line-height:1}
+.history-delete:hover{background:#492b38;color:#ffaaaa}
 .sidebar-bottom{margin-top:auto;border-top:1px solid var(--line);padding:17px 9px 0;color:var(--muted);font-size:11px;line-height:1.6}
 .sidebar-bottom strong{display:block;color:var(--light);font-size:12px;margin-top:5px}
 .main{min-width:0;flex:1;display:flex;flex-direction:column;height:100vh}
@@ -127,7 +129,7 @@ body{min-height:0}
 const API_URL = 'https://kosmitaai.mazurkazimierz17.workers.dev';
 const STORAGE_KEY = 'kosmitaai_conversations_v2';
 const TOKEN_KEY = 'kosmitaai_auth_token_v1';
-let cloudSyncing = false, cloudSyncAgain = false, cloudSyncTimer = null;
+let cloudSyncing = false, cloudSyncAgain = false, cloudReplacePending = false, cloudSyncTimer = null;
 const messagesEl = document.querySelector('#messages');
 const chatWrap = document.querySelector('#chatWrap');
 const input = document.querySelector('#input');
@@ -175,31 +177,35 @@ function save() {
     cloudSyncTimer = setTimeout(syncConversations, 900);
   }
 }
-async function syncConversations() {
+async function syncConversations(replaceRemote = false) {
   const token = localStorage.getItem(TOKEN_KEY) || '';
   if (!token) return;
-  if (cloudSyncing) { cloudSyncAgain = true; return; }
+  if (cloudSyncing) { if (replaceRemote) cloudReplacePending = true; cloudSyncAgain = true; return; }
   cloudSyncing = true;
+  const shouldReplaceRemote = replaceRemote || cloudReplacePending;
+  cloudReplacePending = false;
   try {
     setStatus('Synchronizuję historię rozmów…', 'busy');
     const headers = { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' };
-    const response = await fetch(API_URL + '/conversations', { method: 'GET', headers });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || 'Nie udało się pobrać historii (' + response.status + ')');
-    const merged = new Map();
-    (Array.isArray(data.conversations) ? data.conversations : []).forEach(c => {
-      if (c && typeof c.id === 'string' && Array.isArray(c.contents)) merged.set(c.id, c);
-    });
-    conversations.forEach(c => {
-      const remote = merged.get(c.id);
-      if (!remote || Number(c.updated || 0) >= Number(remote.updated || 0)) merged.set(c.id, c);
-    });
-    conversations = Array.from(merged.values())
-      .sort((a, b) => Number(a.updated || 0) - Number(b.updated || 0))
-      .slice(-100);
-    if (!current() && conversations.length) activeId = conversations[conversations.length - 1].id;
-    saveLocal();
-    renderHistory();
+    if (!shouldReplaceRemote) {
+      const response = await fetch(API_URL + '/conversations', { method: 'GET', headers });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Nie udało się pobrać historii (' + response.status + ')');
+      const merged = new Map();
+      (Array.isArray(data.conversations) ? data.conversations : []).forEach(c => {
+        if (c && typeof c.id === 'string' && Array.isArray(c.contents)) merged.set(c.id, c);
+      });
+      conversations.forEach(c => {
+        const remote = merged.get(c.id);
+        if (!remote || Number(c.updated || 0) >= Number(remote.updated || 0)) merged.set(c.id, c);
+      });
+      conversations = Array.from(merged.values())
+        .sort((a, b) => Number(a.updated || 0) - Number(b.updated || 0))
+        .slice(-100);
+      if (!current() && conversations.length) activeId = conversations[conversations.length - 1].id;
+      saveLocal();
+      renderHistory();
+    }
     const upload = await fetch(API_URL + '/conversations', {
       method: 'PUT', headers, body: JSON.stringify({ conversations })
     });
@@ -223,7 +229,11 @@ function renderHistory() {
     item.className = 'history-item' + (c.id === activeId ? ' active' : '');
     const icon = document.createElement('b'); icon.textContent = '◦';
     const label = document.createElement('span'); label.textContent = c.title;
-    item.append(icon, label); item.title = c.title;
+    const remove = document.createElement('button');
+    remove.type = 'button'; remove.className = 'history-delete'; remove.textContent = '🗑️';
+    remove.title = 'Usuń rozmowę'; remove.setAttribute('aria-label', 'Usuń rozmowę: ' + c.title);
+    remove.addEventListener('click', event => { event.stopPropagation(); deleteConversation(c.id); });
+    item.append(icon, label, remove); item.title = c.title;
     item.addEventListener('click', () => openConversation(c.id));
     historyList.append(item);
   });
@@ -292,6 +302,24 @@ function openConversation(id) {
   if (busy) return;
   activeId = id; renderHistory(); renderConversation();
   sidebar.classList.remove('open'); setStatus('Historia rozmowy');
+}
+function deleteConversation(id) {
+  if (busy) return;
+  const conversation = conversations.find(c => c.id === id);
+  if (!conversation) return;
+  if (!window.confirm('Czy na pewno chcesz usunąć rozmowę „' + conversation.title + '”?')) return;
+  conversations = conversations.filter(c => c.id !== id);
+  if (activeId === id) {
+    activeId = conversations.length ? conversations[conversations.length - 1].id : null;
+    renderConversation();
+  }
+  saveLocal();
+  renderHistory();
+  setStatus('Rozmowa usunięta', 'good');
+  if (localStorage.getItem(TOKEN_KEY)) {
+    clearTimeout(cloudSyncTimer);
+    syncConversations(true);
+  }
 }
 function restoreLocal() {
   try {
