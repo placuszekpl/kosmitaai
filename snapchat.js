@@ -63,7 +63,6 @@
   '<p class="snap-muted">Połącz swoje konto Snapchat, aby wyświetlać nazwę użytkownika i Bitmoji. Każdy użytkownik łączy własne konto.</p>',
   '<div class="snap-section"><label>Adres przekierowania skonfigurowany dla KosmitaAI</label><code class="snap-redirect" id="snapRedirectUri"></code></div>',
   '<div class="snap-login-slot" id="snapLoginButton"></div><p class="snap-status" id="snapStatus" role="status">Ładowanie logowania Snapchat…</p>',
-  '</div>',
     '</div>',
     '<div class="snap-footer">KosmitaAI prosi wyłącznie o nazwę wyświetlaną i Bitmoji. Token logowania nie jest zapisywany. Przyciski „Udostępnij” przy odpowiedziach otwierają systemowy panel udostępniania — na telefonie możesz wybrać Snapchat, jeśli jest dostępny.</div>',
     '</section>'
