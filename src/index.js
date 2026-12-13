@@ -177,6 +177,158 @@ async function saveConversationsRoute(request, env, cors) {
   }
   return json({ ok: true, saved }, 200, cors);
 }
+
+function makeInviteCode() {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, byte => alphabet[byte % alphabet.length]).join("");
+}
+async function getRoomMembership(env, roomId, userId) {
+  return env.DB.prepare(
+    "SELECT role FROM shared_room_members WHERE room_id=? AND user_id=?"
+  ).bind(roomId, userId).first();
+}
+async function listSharedRoomsRoute(request, env, cors) {
+  const user = await requireUser(request, env);
+  if (!user) return json({ error: "Zaloguj się przez Google lub Snapchat, aby korzystać ze wspólnych rozmów." }, 401, cors);
+  const rows = await env.DB.prepare(
+    "SELECT r.id, r.title, r.invite_code, r.owner_id, r.created_at, r.updated_at, m.role, " +
+    "(SELECT COUNT(*) FROM shared_room_members cm WHERE cm.room_id=r.id) AS member_count, " +
+    "(SELECT content FROM shared_room_messages msg WHERE msg.room_id=r.id ORDER BY msg.created_at DESC LIMIT 1) AS last_message " +
+    "FROM shared_rooms r JOIN shared_room_members m ON m.room_id=r.id " +
+    "WHERE m.user_id=? ORDER BY r.updated_at DESC LIMIT 100"
+  ).bind(user.id).all();
+  const rooms = (rows.results || []).map(row => ({
+    id: row.id, title: row.title, invite_code: row.invite_code, owner_id: row.owner_id,
+    role: row.role, member_count: row.member_count, created_at: row.created_at,
+    updated_at: row.updated_at, last_message: String(row.last_message || "").slice(0, 64)
+  }));
+  return json({ rooms }, 200, cors);
+}
+async function createSharedRoomRoute(request, env, cors) {
+  const user = await requireUser(request, env);
+  if (!user) return json({ error: "Zaloguj się, aby utworzyć wspólny pokój." }, 401, cors);
+  const body = await request.json().catch(() => ({}));
+  const title = typeof body.title === "string" ? body.title.trim().slice(0, 60) : "";
+  if (title.length < 2) return json({ error: "Nazwa pokoju musi mieć co najmniej 2 znaki." }, 400, cors);
+  const roomId = randomToken(16);
+  const inviteCode = makeInviteCode();
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare(
+      "INSERT INTO shared_rooms (id, owner_id, title, invite_code, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)"
+    ).bind(roomId, user.id, title, inviteCode, now, now),
+    env.DB.prepare(
+      "INSERT INTO shared_room_members (room_id, user_id, role, joined_at) VALUES (?, ?, 'owner', ?)"
+    ).bind(roomId, user.id, now)
+  ]);
+  return json({ room: {
+    id: roomId, title, invite_code: inviteCode, owner_id: user.id,
+    role: "owner", member_count: 1, created_at: now, updated_at: now
+  } }, 201, cors);
+}
+async function joinSharedRoomRoute(request, env, cors) {
+  const user = await requireUser(request, env);
+  if (!user) return json({ error: "Zaloguj się, aby dołączyć do pokoju." }, 401, cors);
+  const body = await request.json().catch(() => ({}));
+  const inviteCode = typeof body.inviteCode === "string"
+    ? body.inviteCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 20) : "";
+  if (inviteCode.length < 6) return json({ error: "Wpisz prawidłowy kod zaproszenia." }, 400, cors);
+  const room = await env.DB.prepare(
+    "SELECT id, title, invite_code, owner_id, created_at, updated_at FROM shared_rooms WHERE invite_code=?"
+  ).bind(inviteCode).first();
+  if (!room) return json({ error: "Nie znaleziono pokoju z takim kodem." }, 404, cors);
+  await env.DB.prepare(
+    "INSERT OR IGNORE INTO shared_room_members (room_id, user_id, role, joined_at) VALUES (?, ?, 'member', ?)"
+  ).bind(room.id, user.id, Date.now()).run();
+  const count = await env.DB.prepare(
+    "SELECT COUNT(*) AS member_count FROM shared_room_members WHERE room_id=?"
+  ).bind(room.id).first();
+  return json({ room: {
+    ...room, role: room.owner_id === user.id ? "owner" : "member",
+    member_count: count?.member_count || 1
+  } }, 200, cors);
+}
+async function listSharedRoomMessagesRoute(request, env, cors, roomId) {
+  const user = await requireUser(request, env);
+  if (!user) return json({ error: "Zaloguj się, aby odczytać wspólną rozmowę." }, 401, cors);
+  const membership = await getRoomMembership(env, roomId, user.id);
+  if (!membership) return json({ error: "Nie masz dostępu do tego pokoju." }, 403, cors);
+  const rows = await env.DB.prepare(
+    "SELECT id, user_id, display_name, role, content, created_at FROM (" +
+    "SELECT id, user_id, display_name, role, content, created_at FROM shared_room_messages " +
+    "WHERE room_id=? ORDER BY created_at DESC LIMIT 100) ORDER BY created_at ASC"
+  ).bind(roomId).all();
+  return json({ messages: rows.results || [] }, 200, cors);
+}
+async function sendSharedRoomMessageRoute(request, env, cors, roomId) {
+  const user = await requireUser(request, env);
+  if (!user) return json({ error: "Zaloguj się, aby wysłać wiadomość." }, 401, cors);
+  const membership = await getRoomMembership(env, roomId, user.id);
+  if (!membership) return json({ error: "Nie masz dostępu do tego pokoju." }, 403, cors);
+  const body = await request.json().catch(() => ({}));
+  const content = typeof body.content === "string" ? body.content.trim() : "";
+  if (!content) return json({ error: "Wiadomość nie może być pusta." }, 400, cors);
+  if (content.length > 4000) return json({ error: "Wiadomość może mieć maksymalnie 4000 znaków." }, 413, cors);
+  const message = {
+    id: randomToken(12), user_id: user.id,
+    display_name: String(user.display_name || "Użytkownik").slice(0, 120),
+    role: "user", content, created_at: Date.now()
+  };
+  await env.DB.batch([
+    env.DB.prepare(
+      "INSERT INTO shared_room_messages (id, room_id, user_id, display_name, role, content, created_at) VALUES (?, ?, ?, ?, 'user', ?, ?)"
+    ).bind(message.id, roomId, message.user_id, message.display_name, message.content, message.created_at),
+    env.DB.prepare("UPDATE shared_rooms SET updated_at=? WHERE id=?").bind(message.created_at, roomId)
+  ]);
+  return json({ message }, 201, cors);
+}
+async function askSharedRoomAIRoute(request, env, cors, roomId) {
+  const user = await requireUser(request, env);
+  if (!user) return json({ error: "Zaloguj się, aby zapytać KosmitaAI w pokoju." }, 401, cors);
+  const membership = await getRoomMembership(env, roomId, user.id);
+  if (!membership) return json({ error: "Nie masz dostępu do tego pokoju." }, 403, cors);
+  if (!env.AI || typeof env.AI.run !== "function") return json({ error: "KosmitaAI jest teraz niedostępny." }, 503, cors);
+  const room = await env.DB.prepare("SELECT title FROM shared_rooms WHERE id=?").bind(roomId).first();
+  if (!room) return json({ error: "Pokój nie istnieje." }, 404, cors);
+  const rows = await env.DB.prepare(
+    "SELECT display_name, role, content FROM shared_room_messages WHERE room_id=? ORDER BY created_at DESC LIMIT 20"
+  ).bind(roomId).all();
+  const history = (rows.results || []).reverse().map(row => ({
+    role: row.role === "assistant" ? "assistant" : "user",
+    content: (row.role === "assistant" ? "KosmitaAI" : String(row.display_name || "Użytkownik")) +
+      ": " + String(row.content || "").slice(0, 3000)
+  })).filter(message => message.content.trim());
+  if (!history.length) return json({ error: "Najpierw napiszcie wiadomość w pokoju." }, 400, cors);
+  const result = await env.AI.run(MODEL, {
+    messages: [
+      { role: "system", content: "Jesteś KosmitaAI w pokoju grupowym o nazwie „" +
+        String(room.title || "Wspólna rozmowa").slice(0, 60) +
+        "”. Odpowiadasz wszystkim uczestnikom. Rozpoznawaj, kto napisał daną wiadomość. Odpowiadaj po polsku, naturalnie i zwięźle. Nie udawaj uczestnika. Jeśli pytanie jest skierowane do konkretnej osoby, nie odpowiadaj w jej imieniu." },
+      ...history
+    ],
+    max_completion_tokens: 1200, temperature: 0.7,
+    chat_template_kwargs: { enable_thinking: false }, response_format: { type: "text" }
+  });
+  const choice = result?.choices?.[0], candidate = choice?.message?.content;
+  const answer = [result?.response, result?.output_text, result?.text, candidate,
+    Array.isArray(candidate) ? candidate.map(part => typeof part?.text === "string" ? part.text : "").join("\\n") : "",
+    choice?.text, result?.result?.response].find(value => typeof value === "string" && value.trim())?.trim() || "";
+  if (!answer) return json({ error: "KosmitaAI zwrócił pustą odpowiedź." }, 502, cors);
+  const message = {
+    id: randomToken(12), user_id: null, display_name: "KosmitaAI",
+    role: "assistant", content: answer.slice(0, 12000), created_at: Date.now()
+  };
+  await env.DB.batch([
+    env.DB.prepare(
+      "INSERT INTO shared_room_messages (id, room_id, user_id, display_name, role, content, created_at) VALUES (?, ?, NULL, 'KosmitaAI', 'assistant', ?, ?)"
+    ).bind(message.id, roomId, message.content, message.created_at),
+    env.DB.prepare("UPDATE shared_rooms SET updated_at=? WHERE id=?").bind(message.created_at, roomId)
+  ]);
+  return json({ message }, 200, cors);
+}
+
 async function logoutRoute(request, env, cors) {
   const header = request.headers.get("Authorization") || "";
   const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
@@ -296,6 +448,19 @@ export default {
       if (url.pathname === "/auth/logout" && request.method === "POST") return await logoutRoute(request, env, cors);
       if (url.pathname === "/conversations" && request.method === "GET") return await listConversationsRoute(request, env, cors);
       if (url.pathname === "/conversations" && request.method === "PUT") return await saveConversationsRoute(request, env, cors);
+      if (url.pathname === "/rooms" && request.method === "GET") return await listSharedRoomsRoute(request, env, cors);
+      if (url.pathname === "/rooms" && request.method === "POST") return await createSharedRoomRoute(request, env, cors);
+      if (url.pathname === "/rooms/join" && request.method === "POST") return await joinSharedRoomRoute(request, env, cors);
+      const sharedRoomMatch = url.pathname.match(/^\/rooms\/([a-f0-9]{32})\/(messages|ask)$/);
+      if (sharedRoomMatch && sharedRoomMatch[2] === "messages" && request.method === "GET") {
+        return await listSharedRoomMessagesRoute(request, env, cors, sharedRoomMatch[1]);
+      }
+      if (sharedRoomMatch && sharedRoomMatch[2] === "messages" && request.method === "POST") {
+        return await sendSharedRoomMessageRoute(request, env, cors, sharedRoomMatch[1]);
+      }
+      if (sharedRoomMatch && sharedRoomMatch[2] === "ask" && request.method === "POST") {
+        return await askSharedRoomAIRoute(request, env, cors, sharedRoomMatch[1]);
+      }
       if (url.pathname !== "/" && url.pathname !== "/chat" ) return json({ error: "Nie znaleziono endpointu." }, 404, cors);
       if (request.method !== "POST") return json({ error: "Dozwolone jest tylko POST." }, 405, cors);
 
