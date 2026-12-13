@@ -38,6 +38,14 @@ button,textarea{font:inherit}
 .voice-reply-toggle{border:1px solid #493664;background:#302644;color:var(--white);border-radius:9px;padding:8px 11px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap}
 .voice-reply-toggle:hover{background:#493664}
 .voice-reply-toggle[aria-pressed="true"]{border-color:#83dba9;color:#a8efc5}
+.feature-select{border:1px solid #493664;background:#252130;color:var(--white);border-radius:9px;padding:8px 9px;font-size:11px;max-width:145px;outline:none}
+.web-toggle{border:1px solid #493664;background:#302644;color:var(--white);border-radius:9px;padding:8px 10px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap}
+.web-toggle[aria-pressed="true"]{border-color:#83dba9;color:#a8efc5}
+.sources{display:flex;flex-direction:column;gap:6px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.sources-title{font-size:10px;color:var(--muted);font-weight:800;letter-spacing:.5px}
+.source-link{color:var(--light);font-size:11px;text-decoration:none;overflow-wrap:anywhere}
+.source-link:hover{text-decoration:underline}
+@media(max-width:700px){.topbar{gap:7px}.feature-select{max-width:105px;padding:7px 5px}.web-toggle,.voice-reply-toggle{padding:7px 6px;font-size:10px}.top-title{font-size:14px}}
 .status.good{color:var(--green)}.status.bad{color:var(--red)}.status.busy{color:var(--light)}
 .chat-wrap{flex:1;min-height:0;overflow:auto;scrollbar-color:#40364e transparent}
 .messages{width:min(920px,100%);margin:0 auto;padding:24px 28px 30px;display:flex;flex-direction:column;gap:18px}
@@ -100,6 +108,14 @@ body{min-height:0}
     <button class="icon-btn mobile-menu" id="menuBtn" aria-label="Otwórz menu">☰</button>
     <div class="top-title">Asystent AI</div>
     <button class="voice-reply-toggle" id="voiceReplyToggle" type="button" aria-pressed="false">🔇 Głos: wyłączony</button>
+    <select class="feature-select" id="personalitySelect" aria-label="Osobowość AI" title="Wybierz osobowość AI">
+      <option value="friendly">😊 Przyjazny</option>
+      <option value="funny">😂 Zabawny</option>
+      <option value="expert">🧠 Ekspert</option>
+      <option value="teacher">📚 Nauczyciel</option>
+      <option value="concise">⚡ Konkretny</option>
+    </select>
+    <button class="web-toggle" id="webToggle" type="button" aria-pressed="false">🌐 Szukaj: OFF</button>
     <div class="status" id="status">● Gotowy do rozmowy</div>
   </header>
   <section class="chat-wrap" id="chatWrap">
@@ -142,6 +158,30 @@ let activeId = null;
 let busy = false;
 let voiceMode = false;
 let voiceReplyEnabled = localStorage.getItem('kosmitaai_voice_replies') === 'true';
+let selectedPersonality = localStorage.getItem('kosmitaai_personality') || 'friendly';
+let webSearchEnabled = localStorage.getItem('kosmitaai_web_search') === 'true';
+const personalitySelect = document.querySelector('#personalitySelect');
+const webToggle = document.querySelector('#webToggle');
+const personalityLabels = { friendly:'Przyjazny', funny:'Zabawny', expert:'Ekspert', teacher:'Nauczyciel', concise:'Konkretny' };
+personalitySelect.value = personalityLabels[selectedPersonality] ? selectedPersonality : 'friendly';
+selectedPersonality = personalitySelect.value;
+function updateWebToggle() {
+  webToggle.textContent = webSearchEnabled ? '🌐 Szukaj: ON' : '🌐 Szukaj: OFF';
+  webToggle.setAttribute('aria-pressed', String(webSearchEnabled));
+  webToggle.title = webSearchEnabled ? 'Wyszukiwanie internetowe włączone dla kolejnych pytań' : 'Włącz wyszukiwanie internetu dla kolejnych pytań';
+}
+personalitySelect.addEventListener('change', () => {
+  selectedPersonality = personalitySelect.value;
+  localStorage.setItem('kosmitaai_personality', selectedPersonality);
+  setStatus('Osobowość: ' + personalityLabels[selectedPersonality], 'good');
+});
+webToggle.addEventListener('click', () => {
+  webSearchEnabled = !webSearchEnabled;
+  localStorage.setItem('kosmitaai_web_search', String(webSearchEnabled));
+  updateWebToggle();
+  setStatus(webSearchEnabled ? 'Wyszukiwanie internetowe włączone' : 'Wyszukiwanie internetowe wyłączone', 'good');
+});
+
 let recognition = null;
 let voiceSending = false;
 let mediaRecorder = null;
@@ -268,6 +308,20 @@ function addShareButton(bubble, text) {
   bubble.append(button);
 }
 
+function addSources(container, sources) {
+  if (!container || !Array.isArray(sources) || !sources.length) return;
+  const wrap = document.createElement('div'); wrap.className = 'sources';
+  const heading = document.createElement('div'); heading.className = 'sources-title'; heading.textContent = 'ŹRÓDŁA Z INTERNETU';
+  wrap.append(heading);
+  sources.slice(0,5).forEach((source, index) => {
+    if (!source || typeof source.url !== 'string' || !/^https:\/\//i.test(source.url)) return;
+    const link = document.createElement('a'); link.className = 'source-link'; link.href = source.url;
+    link.target = '_blank'; link.rel = 'noopener noreferrer';
+    link.textContent = '[' + (index + 1) + '] ' + String(source.title || source.url).slice(0,180);
+    wrap.append(link);
+  });
+  if (wrap.children.length > 1) container.append(wrap);
+}
 function addBubble(text, role) {
   const row = document.createElement('div');
   row.className = 'message ' + (role === 'user' ? 'user' : 'assistant');
@@ -467,6 +521,7 @@ async function sendMessage(event) {
   if (/^ile\s+to\s*1\s*\+\s*1\s*[?!.,]*$/i.test(text.trim())) {
     const answer = 'przepraszam ale mój leniwy tworca nie chce ruszyc dupy i nie wiem';
     pending.textContent = answer;
+    addSources(pending.parentElement, data.sources);
     addShareButton(pending.parentElement, answer);
     speakAnswer(answer);
     c.contents.push({ role: 'model', parts: [{ text: answer }] });
@@ -479,7 +534,7 @@ async function sendMessage(event) {
     const response = await fetch(API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', },
-      body: JSON.stringify({ contents: c.contents })
+      body: JSON.stringify({ contents: c.contents, personality: selectedPersonality, webSearch: webSearchEnabled })
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'Błąd serwera (' + response.status + ')');
@@ -510,6 +565,7 @@ input.addEventListener('input', () => { input.style.height = 'auto'; input.style
 input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } });
 
 updateVoiceReplyToggle();
+updateWebToggle();
 restoreLocal();
 if (!current()) newChat();
 window.addEventListener('kosmita-auth-changed', () => {
