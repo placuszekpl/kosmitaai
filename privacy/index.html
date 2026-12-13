@@ -59,7 +59,7 @@ Właściciel projektu lub dorosła osoba odpowiedzialna za usługę musi wpisać
 <h2>2. Jakie dane mogą być przetwarzane?</h2>
 <ul>
 <li><strong>Treść rozmów z AI:</strong> wiadomości wpisane przez użytkownika oraz wcześniejsze wiadomości z bieżącej rozmowy potrzebne do wygenerowania odpowiedzi.</li>
-<li><strong>Dane zapisane w przeglądarce:</strong> przed zalogowaniem historia rozmów jest przechowywana lokalnie. Po zalogowaniu przez Snapchat aplikacja przechowuje token sesji w przeglądarce, aby utrzymać dostęp do konta.</li>
+<li><strong>Dane zapisane w przeglądarce i chmurze:</strong> historia rozmów jest przechowywana lokalnie oraz — po zalogowaniu przez Snapchat — synchronizowana z bazą Cloudflare D1 przypisaną do konta użytkownika. Token sesji jest przechowywany w przeglądarce.</li>
 <li><strong>Dane profilu Snapchat — tylko po wybraniu logowania:</strong> identyfikator external ID, nazwa wyświetlana oraz adres obrazu Bitmoji, jeśli użytkownik przyzna odpowiednie uprawnienia.</li>
 <li><strong>Dane techniczne:</strong> przeglądarka, urządzenie, adres IP, czas żądania i informacje diagnostyczne mogą być przetwarzane przez dostawców hostingu i infrastruktury w ramach obsługi oraz zabezpieczania usługi.</li>
 </ul>
@@ -92,7 +92,7 @@ Właściciel projektu lub dorosła osoba odpowiedzialna za usługę musi wpisać
 <section>
 <h2>5. Jak długo dane są przechowywane?</h2>
 <ul>
-<li><strong>Historia rozmów:</strong> w pamięci lokalnej przeglądarki do czasu usunięcia danych witryny przez użytkownika lub zastąpienia/usunięcia tych danych przez aplikację. W obecnej wersji aplikacja ogranicza lokalną listę do 100 rozmów i kontekst pojedynczej rozmowy do 20 ostatnich wiadomości.</li>
+<li><strong>Historia rozmów:</strong> lokalna kopia pozostaje w przeglądarce do czasu usunięcia danych witryny. Po zalogowaniu kopia konta jest przechowywana w Cloudflare D1 do czasu usunięcia jej przez administratora lub wdrożenia funkcji usuwania. Aplikacja ogranicza listę do 100 rozmów i kontekst pojedynczej rozmowy do 20 ostatnich wiadomości.</li>
 <li><strong>Profil Snapchat:</strong> w sessionStorage bieżącej karty/sesji przeglądarki. Użytkownik może usunąć widoczny profil przyciskiem „Odłącz”; zamknięcie sesji przeglądarki również usuwa dane sessionStorage.</li>
 <li><strong>Tymczasowe przekazanie profilu po logowaniu na telefonie:</strong> ograniczone dane profilu (nazwa wyświetlana i Bitmoji) mogą być krótko przechowywane w localStorage, aby przekazać je z karty powrotu do głównej karty KosmitaAI. Wpis ma termin ważności 2 minuty i jest usuwany po odebraniu.</li>
 <li><strong>Treść wysłana do usługi AI i dane techniczne:</strong> mogą podlegać zasadom bezpieczeństwa, diagnostyki i retencji dostawców infrastruktury. Administrator powinien potwierdzić obowiązujące okresy w ustawieniach i umowach dostawców.</li>
@@ -107,7 +107,7 @@ Właściciel projektu lub dorosła osoba odpowiedzialna za usługę musi wpisać
 
 <section>
 <h2>7. Pliki cookies i pamięć przeglądarki</h2>
-<p>Obecny kod KosmitaAI zapisuje historię rozmów i wybrane ustawienia w localStorage, a tymczasowy profil Snapchat w sessionStorage. Aplikacja nie zawiera obecnie własnego systemu reklamowego ani narzędzia analitycznego. Dostawcy zewnętrzni oraz SDK Snap Kit mogą stosować własne mechanizmy techniczne zgodnie ze swoimi zasadami.</p>
+<p>KosmitaAI zapisuje lokalną kopię historii rozmów w localStorage. Po zalogowaniu przez Snapchat rozmowy są również przesyłane przez HTTPS i przechowywane w Cloudflare D1, aby można było odtworzyć je na innych urządzeniach po zalogowaniu na to samo konto. Bez zalogowania historia pozostaje tylko lokalnie. Aplikacja nie zawiera obecnie własnego systemu reklamowego ani narzędzia analitycznego. Dostawcy zewnętrzni oraz SDK Snap Kit mogą stosować własne mechanizmy techniczne zgodnie ze swoimi zasadami.</p>
 <p>Użytkownik może usunąć lokalne dane KosmitaAI przez ustawienia przeglądarki, korzystając z opcji usuwania danych witryny.</p>
 </section>
 
