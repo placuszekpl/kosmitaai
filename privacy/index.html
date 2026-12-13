@@ -59,8 +59,8 @@ Właściciel projektu lub dorosła osoba odpowiedzialna za usługę musi wpisać
 <h2>2. Jakie dane mogą być przetwarzane?</h2>
 <ul>
 <li><strong>Treść rozmów z AI:</strong> wiadomości wpisane przez użytkownika oraz wcześniejsze wiadomości z bieżącej rozmowy potrzebne do wygenerowania odpowiedzi.</li>
-<li><strong>Dane zapisane w przeglądarce:</strong> historia rozmów jest przechowywana w pamięci lokalnej przeglądarki (localStorage). Ustawienia aplikacji, w tym publiczny identyfikator Client ID Snap Kit, również mogą być zapisane lokalnie.</li>
-<li><strong>Dane profilu Snapchat — tylko po wybraniu połączenia:</strong> nazwa wyświetlana oraz adres/identyfikator obrazu Bitmoji, jeśli użytkownik przyzna odpowiednie uprawnienia na ekranie Snapchata.</li>
+<li><strong>Dane zapisane w przeglądarce:</strong> przed zalogowaniem historia rozmów jest przechowywana lokalnie. Po zalogowaniu przez Snapchat aplikacja przechowuje token sesji w przeglądarce, aby utrzymać dostęp do konta.</li>
+<li><strong>Dane profilu Snapchat — tylko po wybraniu logowania:</strong> identyfikator external ID, nazwa wyświetlana oraz adres obrazu Bitmoji, jeśli użytkownik przyzna odpowiednie uprawnienia.</li>
 <li><strong>Dane techniczne:</strong> przeglądarka, urządzenie, adres IP, czas żądania i informacje diagnostyczne mogą być przetwarzane przez dostawców hostingu i infrastruktury w ramach obsługi oraz zabezpieczania usługi.</li>
 </ul>
 <p>Nie wpisuj do rozmów haseł, danych płatniczych, dokumentów ani informacji szczególnie wrażliwych, których nie chcesz przekazywać dostawcy usługi AI.</p>
@@ -70,7 +70,7 @@ Właściciel projektu lub dorosła osoba odpowiedzialna za usługę musi wpisać
 <h2>3. W jakim celu używamy danych?</h2>
 <ul>
 <li>aby przyjąć wiadomość i wygenerować odpowiedź KosmitaAI;</li>
-<li>aby wyświetlić historię rozmów zapisaną na urządzeniu użytkownika;</li>
+<li>aby zapisywać i synchronizować historię rozmów na koncie użytkownika po zalogowaniu;</li>
 <li>aby — wyłącznie po świadomym uruchomieniu połączenia — wyświetlić nazwę i Bitmoji z profilu Snapchat;</li>
 <li>aby umożliwić użytkownikowi udostępnienie samodzielnie wybranej odpowiedzi za pomocą systemowego panelu udostępniania;</li>
 <li>aby diagnozować błędy, chronić usługę i zapobiegać nadużyciom.</li>
@@ -80,7 +80,7 @@ Właściciel projektu lub dorosła osoba odpowiedzialna za usługę musi wpisać
 <section>
 <h2>4. Dostawcy i przekazywanie danych</h2>
 <ul>
-<li><strong>Cloudflare:</strong> aplikacja wysyła treść rozmowy do serwera KosmitaAI działającego na Cloudflare Workers. Serwer przekazuje wiadomości do Cloudflare Workers AI w celu wygenerowania odpowiedzi. Kod aplikacji nie zapisuje treści rozmów w bazie danych po stronie tego endpointu AI.</li>
+<li><strong>Cloudflare:</strong> serwer KosmitaAI działa na Cloudflare Workers. Cloudflare Workers AI przetwarza wiadomości w celu wygenerowania odpowiedzi, a baza Cloudflare D1 przechowuje historię rozmów i dane konta po zalogowaniu przez Snapchat.</li>
 <li><strong>Vercel:</strong> strona KosmitaAI jest hostowana i wdrażana za pośrednictwem Vercel. Dostawca infrastruktury może przetwarzać dane techniczne związane z żądaniami i bezpieczeństwem.</li>
 <li><strong>Snap Inc.:</strong> po wybraniu logowania Snapchat użytkownik przechodzi przez usługę Snap Kit. Dane profilu są udostępniane zgodnie z uprawnieniami pokazanymi przez Snapchata oraz zasadami Snap Inc.</li>
 <li><strong>System udostępniania urządzenia:</strong> po kliknięciu „Udostępnij” przeglądarka może otworzyć systemowy panel udostępniania. Dopiero wybór aplikacji docelowej przez użytkownika przekazuje jej udostępnioną treść.</li>
