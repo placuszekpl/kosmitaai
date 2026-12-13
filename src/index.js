@@ -114,39 +114,6 @@ async function logoutRoute(request, env, cors) {
   await env.DB.prepare("DELETE FROM snap_sessions WHERE token_hash=?").bind(await sha256(token)).run();
   return json({ ok: true }, 200, cors);
 }
-async function conversationsRoute(request, env, cors) {
-  const user = await requireUser(request, env);
-  if (!user) return json({ error: "Zaloguj się przez Snapchat, aby korzystać z synchronizacji." }, 401, cors);
-  if (request.method === "GET") {
-    const result = await env.DB.prepare("SELECT id, title, contents, updated FROM snap_conversations WHERE user_id=? ORDER BY updated DESC LIMIT 100").bind(user.id).all();
-    const conversations = (result.results || []).map(row => {
-      let contents = [];
-      try { contents = JSON.parse(row.contents); } catch (_) {}
-      return { id: row.id, title: row.title, contents, updated: row.updated };
-    });
-    return json({ conversations }, 200, cors);
-  }
-  if (request.method === "PUT") {
-    const body = await request.json().catch(() => ({}));
-    if (!Array.isArray(body.conversations) || body.conversations.length > 100) return json({ error: "Nieprawidłowa lista rozmów (maksymalnie 100)." }, 400, cors);
-    const rows = [];
-    for (const c of body.conversations) {
-      if (!c || typeof c.id !== "string" || c.id.length > 80 || !Array.isArray(c.contents) || c.contents.length > 20) continue;
-      const title = typeof c.title === "string" ? c.title.slice(0, 120) : "Rozmowa";
-      const updated = Number.isFinite(c.updated) ? Math.trunc(c.updated) : Date.now();
-      const contents = JSON.stringify(c.contents).slice(0, 120000);
-      if (contents.length >= 120000) continue;
-      rows.push({ id: c.id, title, updated, contents });
-    }
-    const statements = [env.DB.prepare("DELETE FROM snap_conversations WHERE user_id=?").bind(user.id)];
-    for (const c of rows) {
-      statements.push(env.DB.prepare("INSERT INTO snap_conversations (id, user_id, title, contents, updated) VALUES (?, ?, ?, ?, ?)").bind(c.id, user.id, c.title, c.contents, c.updated));
-    }
-    await env.DB.batch(statements);
-    return json({ saved: rows.length }, 200, cors);
-  }
-  return json({ error: "Niedozwolona metoda." }, 405, cors);
-}
 
 export default {
   async fetch(request, env) {
@@ -160,7 +127,6 @@ export default {
       if (url.pathname === "/auth/snapchat/start" && request.method === "GET") return await startSnapAuth(env);
       if (url.pathname === "/auth/snapchat/complete" && request.method === "POST") return await finishSnapAuth(request, env, cors);
       if (url.pathname === "/auth/logout" && request.method === "POST") return await logoutRoute(request, env, cors);
-      if (url.pathname === "/api/conversations" && (request.method === "GET" || request.method === "PUT")) return await conversationsRoute(request, env, cors);
       if (url.pathname !== "/" && url.pathname !== "/chat" ) return json({ error: "Nie znaleziono endpointu." }, 404, cors);
       if (request.method !== "POST") return json({ error: "Dozwolone jest tylko POST." }, 405, cors);
 
