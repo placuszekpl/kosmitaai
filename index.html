@@ -137,6 +137,9 @@ let busy = false;
 let voiceMode = false;
 let recognition = null;
 let voiceSending = false;
+let mediaRecorder = null;
+let mediaStream = null;
+let audioChunks = [];
 const voiceBtn = document.querySelector('#voiceBtn');
 
 function makeId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
