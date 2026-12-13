@@ -6,12 +6,13 @@ const SNAP_AUTH_URL = "https://accounts.snapchat.com/accounts/oauth2/auth";
 const SNAP_TOKEN_URL = "https://accounts.snapchat.com/accounts/oauth2/token";
 const SNAP_ME_URL = "https://kit.snapchat.com/v1/me";
 const SESSION_DAYS = 30;
+const DELETED_CONVERSATION_TITLE = "__KOSMITAAI_DELETED__";
 
 function corsHeaders(origin) {
   const allowed = ALLOWED_ORIGINS.has(origin);
   return {
     "Access-Control-Allow-Origin": allowed ? origin : "null",
-    "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin"
@@ -141,15 +142,33 @@ async function finishGoogleAuth(request, env, cors) {
 async function listConversationsRoute(request, env, cors) {
   const user = await requireUser(request, env);
   if (!user) return json({ error: "Zaloguj się, aby synchronizować rozmowy." }, 401, cors);
-  const rows = await env.DB.prepare(
-    "SELECT id, title, contents, updated FROM snap_conversations WHERE user_id=? ORDER BY updated DESC LIMIT 100"
-  ).bind(user.id).all();
+  const [rows, deletedRows] = await Promise.all([
+    env.DB.prepare(
+      "SELECT id, title, contents, updated FROM snap_conversations WHERE user_id=? AND title != ? ORDER BY updated DESC LIMIT 100"
+    ).bind(user.id, DELETED_CONVERSATION_TITLE).all(),
+    env.DB.prepare(
+      "SELECT id FROM snap_conversations WHERE user_id=? AND title=?"
+    ).bind(user.id, DELETED_CONVERSATION_TITLE).all()
+  ]);
   const conversations = (rows.results || []).map(row => {
     let contents = [];
     try { contents = JSON.parse(row.contents); } catch (_) {}
     return { id: row.id, title: row.title, contents: Array.isArray(contents) ? contents : [], updated: row.updated };
   });
-  return json({ conversations }, 200, cors);
+  const deletedIds = (deletedRows.results || []).map(row => row.id);
+  return json({ conversations, deletedIds }, 200, cors);
+}
+async function deleteConversationRoute(request, env, cors, id) {
+  const user = await requireUser(request, env);
+  if (!user) return json({ error: "Zaloguj się, aby trwale usuwać rozmowy." }, 401, cors);
+  if (typeof id !== "string" || !/^[a-zA-Z0-9_-]{1,80}$/.test(id)) {
+    return json({ error: "Nieprawidłowy identyfikator rozmowy." }, 400, cors);
+  }
+  await env.DB.prepare(
+    "INSERT INTO snap_conversations (id, user_id, title, contents, updated) VALUES (?, ?, ?, '[]', ?) " +
+    "ON CONFLICT(user_id, id) DO UPDATE SET title=excluded.title, contents='[]', updated=MAX(snap_conversations.updated, excluded.updated)"
+  ).bind(id, user.id, DELETED_CONVERSATION_TITLE, Date.now()).run();
+  return json({ ok: true, deleted: id }, 200, cors);
 }
 async function saveConversationsRoute(request, env, cors) {
   const user = await requireUser(request, env);
@@ -171,7 +190,7 @@ async function saveConversationsRoute(request, env, cors) {
     await env.DB.prepare(
       "INSERT INTO snap_conversations (id, user_id, title, contents, updated) VALUES (?, ?, ?, ?, ?) " +
       "ON CONFLICT(user_id, id) DO UPDATE SET title=excluded.title, contents=excluded.contents, updated=excluded.updated " +
-      "WHERE excluded.updated >= snap_conversations.updated"
+      "WHERE snap_conversations.title != '__KOSMITAAI_DELETED__' AND excluded.updated >= snap_conversations.updated"
     ).bind(c.id, user.id, title, contents, updated).run();
     saved++;
   }
@@ -297,6 +316,8 @@ export default {
       if (url.pathname === "/auth/logout" && request.method === "POST") return await logoutRoute(request, env, cors);
       if (url.pathname === "/conversations" && request.method === "GET") return await listConversationsRoute(request, env, cors);
       if (url.pathname === "/conversations" && request.method === "PUT") return await saveConversationsRoute(request, env, cors);
+      const deletedConversationMatch = url.pathname.match(/^\/conversations\/([a-zA-Z0-9_-]{1,80})$/);
+      if (deletedConversationMatch && request.method === "DELETE") return await deleteConversationRoute(request, env, cors, deletedConversationMatch[1]);
       if (url.pathname !== "/" && url.pathname !== "/chat" ) return json({ error: "Nie znaleziono endpointu." }, 404, cors);
       if (request.method !== "POST") return json({ error: "Dozwolone jest tylko POST." }, 405, cors);
 

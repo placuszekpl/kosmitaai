@@ -144,6 +144,7 @@ body{min-height:0}
 <script>
 const API_URL = 'https://kosmitaai.mazurkazimierz17.workers.dev';
 const STORAGE_KEY = 'kosmitaai_conversations_v2';
+const DELETED_STORAGE_KEY = 'kosmitaai_deleted_conversations_v1';
 const TOKEN_KEY = 'kosmitaai_auth_token_v1';
 let cloudSyncing = false, cloudSyncAgain = false, cloudReplacePending = false, cloudSyncTimer = null;
 const messagesEl = document.querySelector('#messages');
@@ -209,6 +210,16 @@ function makeId() { return Date.now().toString(36) + Math.random().toString(36).
 function setStatus(text, kind = '') { statusEl.textContent = '● ' + text; statusEl.className = 'status ' + kind; }
 function current() { return conversations.find(c => c.id === activeId); }
 function titleFor(text) { return text.trim().replace(/\s+/g, ' ').slice(0, 34) || 'Nowa rozmowa'; }
+function getPendingDeleteIds() {
+  try {
+    const ids = JSON.parse(localStorage.getItem(DELETED_STORAGE_KEY) || '[]');
+    return Array.isArray(ids) ? ids.filter(id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(id)) : [];
+  } catch (_) { return []; }
+}
+function setPendingDeleteIds(ids) {
+  try { localStorage.setItem(DELETED_STORAGE_KEY, JSON.stringify(Array.from(new Set(ids)))); }
+  catch (_) { setStatus('Nie udało się zapisać listy usuniętych rozmów', 'bad'); }
+}
 function saveLocal() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(conversations)); }
   catch (e) { setStatus('Nie udało się zapisać historii', 'bad'); }
@@ -230,24 +241,36 @@ async function syncConversations(replaceRemote = false) {
   try {
     setStatus('Synchronizuję historię rozmów…', 'busy');
     const headers = { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' };
+
+    // Wyślij najpierw trwałe usunięcia. Lista pozostaje lokalnie, dopóki serwer ich nie potwierdzi.
+    const pendingDeletes = getPendingDeleteIds();
+    for (const id of pendingDeletes) {
+      const response = await fetch(API_URL + '/conversations/' + encodeURIComponent(id), { method: 'DELETE', headers });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Nie udało się trwale usunąć rozmowy (' + response.status + ')');
+    }
+    if (pendingDeletes.length) setPendingDeleteIds([]);
+
     if (!shouldReplaceRemote) {
       const response = await fetch(API_URL + '/conversations', { method: 'GET', headers });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'Nie udało się pobrać historii (' + response.status + ')');
+      const deletedIds = new Set(Array.isArray(data.deletedIds) ? data.deletedIds : []);
       const merged = new Map();
       (Array.isArray(data.conversations) ? data.conversations : []).forEach(c => {
-        if (c && typeof c.id === 'string' && Array.isArray(c.contents)) merged.set(c.id, c);
+        if (c && typeof c.id === 'string' && Array.isArray(c.contents) && !deletedIds.has(c.id)) merged.set(c.id, c);
       });
-      conversations.forEach(c => {
+      conversations.filter(c => !deletedIds.has(c.id)).forEach(c => {
         const remote = merged.get(c.id);
         if (!remote || Number(c.updated || 0) >= Number(remote.updated || 0)) merged.set(c.id, c);
       });
       conversations = Array.from(merged.values())
         .sort((a, b) => Number(a.updated || 0) - Number(b.updated || 0))
         .slice(-100);
-      if (!current() && conversations.length) activeId = conversations[conversations.length - 1].id;
+      if (!current()) activeId = conversations.length ? conversations[conversations.length - 1].id : null;
       saveLocal();
       renderHistory();
+      if (!current()) renderConversation();
     }
     const upload = await fetch(API_URL + '/conversations', {
       method: 'PUT', headers, body: JSON.stringify({ conversations })
@@ -366,6 +389,9 @@ function deleteConversation(id) {
   const conversation = conversations.find(c => c.id === id);
   if (!conversation) return;
   if (!window.confirm('Czy na pewno chcesz usunąć rozmowę „' + conversation.title + '”?')) return;
+  const pendingDeletes = getPendingDeleteIds();
+  pendingDeletes.push(id);
+  setPendingDeleteIds(pendingDeletes);
   conversations = conversations.filter(c => c.id !== id);
   if (activeId === id) {
     activeId = conversations.length ? conversations[conversations.length - 1].id : null;
@@ -373,10 +399,11 @@ function deleteConversation(id) {
   }
   saveLocal();
   renderHistory();
-  setStatus('Rozmowa usunięta', 'good');
   if (localStorage.getItem(TOKEN_KEY)) {
     clearTimeout(cloudSyncTimer);
-    syncConversations(true);
+    syncConversations();
+  } else {
+    setStatus('Rozmowa usunięta. Chmura zostanie zaktualizowana po zalogowaniu.', 'good');
   }
 }
 function restoreLocal() {
