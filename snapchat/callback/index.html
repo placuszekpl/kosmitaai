@@ -22,7 +22,7 @@ button{margin-top:20px;padding:11px 16px;border:1px solid #594476;background:#30
 <main>
 <div class="mark">✦</div>
 <h1>Łączenie z KosmitaAI</h1>
-<p>Kończymy bezpieczne połączenie z kontem Snapchat.</p>
+<p>Po zalogowaniu możesz wrócić do KosmitaAI przyciskiem.</p>
 <div id="status" role="status" aria-live="polite">Oczekiwanie na potwierdzenie Snapchata…</div>
 <div id="snapLoginButton" aria-hidden="true"></div>
 <button id="closeWindow" type="button" hidden>Zamknij to okno</button>
@@ -38,13 +38,26 @@ button{margin-top:20px;padding:11px 16px;border:1px solid #594476;background:#30
   function setStatus(message) { statusEl.textContent = message; }
 
   function complete(profile) {
-    const message = { type: 'KOSMITAAI_SNAP_AUTH_SUCCESS', profile: profile };
-    let sent = false;
+    const safeProfile = {
+      displayName: typeof profile.displayName === 'string' ? profile.displayName.slice(0, 120) : '',
+      avatar: typeof profile.avatar === 'string' && /^https:\/\//i.test(profile.avatar) ? profile.avatar : ''
+    };
+    const message = { type: 'KOSMITAAI_SNAP_AUTH_SUCCESS', profile: safeProfile };
+
+    // Temporary, short-lived handoff lets a separate mobile browser tab return
+    // the profile to the main KosmitaAI tab, even without window.opener.
+    try {
+      localStorage.setItem('kosmitaai_snap_pending_profile_v1', JSON.stringify({
+        profile: safeProfile,
+        expiresAt: Date.now() + 120000
+      }));
+    } catch (error) {
+      console.warn('Temporary Snapchat handoff could not be stored.', error);
+    }
 
     try {
       if (window.opener && !window.opener.closed) {
         window.opener.postMessage(message, window.location.origin);
-        sent = true;
       }
     } catch (error) {
       console.warn('Snapchat opener message could not be sent.', error);
@@ -55,18 +68,22 @@ button{margin-top:20px;padding:11px 16px;border:1px solid #594476;background:#30
         const channel = new BroadcastChannel('kosmitaai-snap-auth-v1');
         channel.postMessage(message);
         channel.close();
-        sent = true;
       }
     } catch (error) {
       console.warn('Snapchat BroadcastChannel message could not be sent.', error);
     }
 
-    if (sent) {
-      setStatus('Konto połączone! To okno powinno zamknąć się automatycznie.');
-      setTimeout(function () { window.close(); }, 500);
-    } else {
-      setStatus('Konto połączone. Wróć do karty KosmitaAI. Możesz zamknąć to okno.');
-      closeButton.hidden = false;
+    setStatus('Konto połączone! Wróć do KosmitaAI przyciskiem poniżej. Na telefonie to okno może nie zamknąć się automatycznie.');
+    closeButton.textContent = 'Wróć do KosmitaAI';
+    closeButton.hidden = false;
+    closeButton.onclick = function () {
+      window.location.replace('/');
+    };
+
+    // Desktop browsers may allow closing a script-opened popup. Mobile browsers
+    // commonly block it, so the visible return button remains the fallback.
+    if (window.opener && !window.opener.closed) {
+      setTimeout(function () { try { window.close(); } catch (_) {} }, 450);
     }
   }
 
