@@ -266,6 +266,29 @@ export default {
 
     try {
       if (url.pathname === "/transcribe" && request.method === "POST") return await transcribeAudioRoute(request, env, cors);
+      if (url.pathname === "/analyze" && request.method === "POST") {
+        if (!env.AI || typeof env.AI.run !== "function") return json({error:"Analiza plików nie jest dostępna."},503,cors);
+        const form=await request.formData(); const file=form.get("file");
+        if (!(file instanceof File) || !file.size) return json({error:"Nie otrzymałem pliku."},400,cors);
+        if (file.size>5*1024*1024) return json({error:"Plik przekracza limit 5 MB."},413,cors);
+        if (file.type.startsWith("image/")) {
+          const bytes=new Uint8Array(await file.arrayBuffer());
+          const result=await env.AI.run("@cf/llava-hf/llava-1.5-7b-hf",{image:Array.from(bytes),prompt:"Opisz obraz po polsku, bez zgadywania niewidocznych szczegółów."});
+          return json({text:String(result?.description||result?.response||result?.text||"Nie udało się odczytać obrazu.").slice(0,12000)},200,cors);
+        }
+        if (/\.(txt|md|csv|json)$/i.test(file.name)) return json({text:(await file.text()).slice(0,12000)},200,cors);
+        return json({error:"Obsługiwane formaty: zdjęcia, TXT, MD, CSV i JSON. PDF nie jest jeszcze obsługiwany."},415,cors);
+      }
+      if (url.pathname === "/generate-image" && request.method === "POST") {
+        if (!env.AI || typeof env.AI.run !== "function") return json({error:"Generator obrazów nie jest dostępny."},503,cors);
+        const body=await request.json().catch(()=>({})); const prompt=typeof body.prompt==="string"?body.prompt.trim().slice(0,800):"";
+        if(!prompt)return json({error:"Wpisz opis obrazu."},400,cors);
+        const result=await env.AI.run("@cf/black-forest-labs/flux-1-schnell",{prompt});
+        if(!result?.image)return json({error:"Model nie zwrócił obrazu."},502,cors);
+        const bytes=result.image instanceof Uint8Array?result.image:new Uint8Array(result.image);
+        let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+        return json({image:btoa(binary)},200,cors);
+      }
       if (url.pathname === "/auth/google/config" && request.method === "GET") return env.GOOGLE_CLIENT_ID ? json({ clientId: env.GOOGLE_CLIENT_ID }, 200, cors) : json({ error: "Logowanie Google nie jest jeszcze skonfigurowane na serwerze." }, 503, cors);
       if (url.pathname === "/auth/google/complete" && request.method === "POST") return await finishGoogleAuth(request, env, cors);
       if (url.pathname === "/auth/snapchat/start" && request.method === "GET") return await startSnapAuth(env);
@@ -282,8 +305,9 @@ export default {
       if (contents.length > 20) return json({ error: "Rozmowa jest za długa. Rozpocznij nową." }, 400, cors);
       if (!env.AI || typeof env.AI.run !== "function") return json({ error: "Brak bindingu Workers AI (AI)." }, 503, cors);
       const personality = typeof body.personality === "string" && PERSONALITIES[body.personality] ? body.personality : "friendly";
+      const customStyle = typeof body.customPersonality === "string" ? body.customPersonality.trim().slice(0, 500) : "";
       const messages = [
-        { role: "system", content: "Jesteś Kosmita AI, pomocnym asystentem. Odpowiadaj po polsku i zgodnie z zasadami bezpieczeństwa. " + PERSONALITIES[personality] },
+        { role: "system", content: "Jesteś Kosmita AI, pomocnym asystentem. Odpowiadaj po polsku i zgodnie z zasadami bezpieczeństwa. " + PERSONALITIES[personality] + (customStyle ? " Dodatkowy styl użytkownika: " + customStyle : "") },
         ...contents.map(item => ({
           role: item.role === "model" || item.role === "assistant" ? "assistant" : "user",
           content: Array.isArray(item.parts) ? item.parts.map(p => typeof p.text === "string" ? p.text : "").join("\\n").slice(0, 6000) : String(item.content || "").slice(0, 6000)
