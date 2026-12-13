@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         window.statusBarColor = android.graphics.Color.rgb(17, 16, 25)
         window.navigationBarColor = android.graphics.Color.rgb(17, 16, 25)
+        window.decorView.setBackgroundColor(android.graphics.Color.rgb(17, 16, 25))
 
         setContent {
             KosmitaWebScreen { view -> kosmitaWebView = view }
@@ -60,6 +61,8 @@ private fun KosmitaWebScreen(onWebViewCreated: (WebView) -> Unit) {
         modifier = Modifier.fillMaxSize(),
         factory = { context ->
             WebView(context).apply {
+                setBackgroundColor(android.graphics.Color.rgb(17, 16, 25))
+                isVerticalScrollBarEnabled = false
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
                 settings.databaseEnabled = true
