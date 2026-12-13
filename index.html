@@ -72,7 +72,7 @@ textarea::placeholder{color:#888194}
   <div class="nav-item" id="historyNav">◷ &nbsp;Historia rozmów</div>
   <div class="section-label">OSTATNIE ROZMOWY</div>
   <div class="history-list" id="historyList"></div>
-  <div class="sidebar-bottom">TWÓJ ASYSTENT<strong>✦ KosmitaAI</strong><span>Historia zapisywana lokalnie na tym urządzeniu</span></div>
+  <div class="sidebar-bottom">TWÓJ ASYSTENT<strong>✦ KosmitaAI</strong><span>Historia zapisywana lokalnie i synchronizowana z kontem Snapchat po zalogowaniu</span></div>
 </aside>
 <main class="main">
   <header class="topbar">
@@ -104,6 +104,8 @@ textarea::placeholder{color:#888194}
 <script>
 const API_URL = 'https://kosmitaai.mazurkazimierz17.workers.dev';
 const STORAGE_KEY = 'kosmitaai_conversations_v2';
+const TOKEN_KEY = 'kosmitaai_auth_token_v1';
+let cloudSyncing = false, cloudSyncAgain = false, cloudSyncTimer = null;
 const messagesEl = document.querySelector('#messages');
 const chatWrap = document.querySelector('#chatWrap');
 const input = document.querySelector('#input');
@@ -123,7 +125,54 @@ function saveLocal() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(conversations)); }
   catch (e) { setStatus('Nie udało się zapisać historii', 'bad'); }
 }
-function save() { saveLocal(); }
+function save() {
+  saveLocal();
+  if (localStorage.getItem(TOKEN_KEY)) {
+    clearTimeout(cloudSyncTimer);
+    cloudSyncTimer = setTimeout(syncConversations, 900);
+  }
+}
+async function syncConversations() {
+  const token = localStorage.getItem(TOKEN_KEY) || '';
+  if (!token) return;
+  if (cloudSyncing) { cloudSyncAgain = true; return; }
+  cloudSyncing = true;
+  try {
+    setStatus('Synchronizuję historię rozmów…', 'busy');
+    const headers = { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' };
+    const response = await fetch(API_URL + '/conversations', { method: 'GET', headers });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Nie udało się pobrać historii (' + response.status + ')');
+    const merged = new Map();
+    (Array.isArray(data.conversations) ? data.conversations : []).forEach(c => {
+      if (c && typeof c.id === 'string' && Array.isArray(c.contents)) merged.set(c.id, c);
+    });
+    conversations.forEach(c => {
+      const remote = merged.get(c.id);
+      if (!remote || Number(c.updated || 0) >= Number(remote.updated || 0)) merged.set(c.id, c);
+    });
+    conversations = Array.from(merged.values())
+      .sort((a, b) => Number(a.updated || 0) - Number(b.updated || 0))
+      .slice(-100);
+    if (!current() && conversations.length) activeId = conversations[conversations.length - 1].id;
+    saveLocal();
+    renderHistory();
+    const upload = await fetch(API_URL + '/conversations', {
+      method: 'PUT', headers, body: JSON.stringify({ conversations })
+    });
+    const uploaded = await upload.json().catch(() => ({}));
+    if (!upload.ok) throw new Error(uploaded.error || 'Nie udało się zapisać historii (' + upload.status + ')');
+    setStatus('Historia zsynchronizowana', 'good');
+  } catch (error) {
+    setStatus('Błąd synchronizacji: ' + (error.message || 'spróbuj ponownie'), 'bad');
+  } finally {
+    cloudSyncing = false;
+    if (cloudSyncAgain) {
+      cloudSyncAgain = false;
+      setTimeout(syncConversations, 300);
+    }
+  }
+}
 function renderHistory() {
   historyList.innerHTML = '';
   conversations.slice().reverse().forEach(c => {
@@ -258,7 +307,11 @@ input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) {
 
 restoreLocal();
 if (!current()) newChat();
-window.addEventListener('kosmita-auth-changed', () => setStatus('Historia zapisywana tylko na tym urządzeniu'));
+window.addEventListener('kosmita-auth-changed', () => {
+  if (localStorage.getItem(TOKEN_KEY)) syncConversations();
+  else setStatus('Historia zapisywana lokalnie na tym urządzeniu');
+});
+if (localStorage.getItem(TOKEN_KEY)) syncConversations();
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 </script>
 <script src="/snapchat.js" defer></script>
