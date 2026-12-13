@@ -1,7 +1,8 @@
 (() => {
   'use strict';
 
-  const CLIENT_ID_KEY = 'kosmitaai_snap_client_id_v1';
+  // Public Snap Kit Client ID shared by all KosmitaAI users.
+  const SNAP_CLIENT_ID = '2edd7bee-5066-40f9-8de0-50f56e477575';
   const PROFILE_KEY = 'kosmitaai_snap_profile_v1';
   const REDIRECT_URI = window.location.origin + window.location.pathname;
 
@@ -59,11 +60,10 @@
     '<div class="snap-account-row"><div class="snap-ghost" aria-hidden="true">👻</div><div><strong>Snapchat</strong><small>Logowanie przez oficjalny Snap Kit</small></div></div>',
     '<div class="snap-profile" id="snapProfile" hidden><img id="snapAvatar" alt="Bitmoji" hidden><div><strong id="snapDisplayName"></strong><small>Połączono w tej karcie przeglądarki</small></div><button class="snap-action danger" id="snapDisconnect" type="button">Odłącz</button></div>',
     '<div class="snap-section" id="snapConnectSection">',
-    '<label for="snapClientId">Client ID aplikacji Snap Kit</label>',
-    '<div class="snap-config-row"><input id="snapClientId" type="text" autocomplete="off" spellcheck="false" placeholder="Wklej Client ID z panelu Snap Kit"><button class="snap-action" id="snapSaveClientId" type="button">Zapisz ID</button></div>',
-    '<p class="snap-help">Client ID nie jest hasłem. Nie wklejaj tutaj Client Secret ani hasła do Snapchata.</p>',
-    '<div class="snap-section"><label>Adres przekierowania (musi być dodany w ustawieniach aplikacji Snap Kit)</label><code class="snap-redirect" id="snapRedirectUri"></code><button class="snap-action secondary" id="snapCopyRedirect" type="button" style="margin-top:8px">Kopiuj adres</button></div>',
-    '<div class="snap-login-slot" id="snapLoginButton"></div><p class="snap-status" id="snapStatus" role="status">Dodaj Client ID, aby włączyć logowanie Snapchata.</p>',
+  '<p class="snap-muted">Połącz swoje konto Snapchat, aby wyświetlać nazwę użytkownika i Bitmoji. Każdy użytkownik łączy własne konto.</p>',
+  '<div class="snap-section"><label>Adres przekierowania skonfigurowany dla KosmitaAI</label><code class="snap-redirect" id="snapRedirectUri"></code></div>',
+  '<div class="snap-login-slot" id="snapLoginButton"></div><p class="snap-status" id="snapStatus" role="status">Ładowanie logowania Snapchat…</p>',
+  '</div>',
     '</div>',
     '<div class="snap-footer">KosmitaAI prosi wyłącznie o nazwę wyświetlaną i Bitmoji. Token logowania nie jest zapisywany. Przyciski „Udostępnij” przy odpowiedziach otwierają systemowy panel udostępniania — na telefonie możesz wybrać Snapchat, jeśli jest dostępny.</div>',
     '</section>'
@@ -71,10 +71,7 @@
   document.body.append(overlay);
 
   const byId = id => document.getElementById(id);
-  const getClientId = () => {
-    try { return (localStorage.getItem(CLIENT_ID_KEY) || '').trim(); }
-    catch (_) { return ''; }
-  };
+  const getClientId = () => SNAP_CLIENT_ID;
   const setStatus = message => {
     const node = byId('snapStatus');
     if (node) node.textContent = message;
@@ -109,7 +106,6 @@
         avatar.hidden = true;
       }
     } else {
-      byId('snapClientId').value = getClientId();
       byId('snapRedirectUri').textContent = REDIRECT_URI;
     }
   }
@@ -205,30 +201,6 @@
   });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && overlay.classList.contains('open')) closeSettings();
-  });
-
-  byId('snapSaveClientId').addEventListener('click', () => {
-    const value = byId('snapClientId').value.trim();
-    if (!value) {
-      setStatus('Wpisz Client ID z panelu Snap Kit.');
-      return;
-    }
-    try {
-      localStorage.setItem(CLIENT_ID_KEY, value);
-      setStatus('Client ID zapisany. Uruchamiam logowanie…');
-      loadSnapSdk();
-    } catch (_) {
-      setStatus('Przeglądarka zablokowała zapis ustawień. Włącz pamięć witryny i spróbuj ponownie.');
-    }
-  });
-
-  byId('snapCopyRedirect').addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(REDIRECT_URI);
-      setStatus('Adres przekierowania skopiowany.');
-    } catch (_) {
-      setStatus('Nie udało się skopiować adresu. Zaznacz go i skopiuj ręcznie.');
-    }
   });
 
   byId('snapDisconnect').addEventListener('click', () => {
