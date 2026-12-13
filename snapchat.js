@@ -4,7 +4,7 @@
   // Public Snap Kit Client ID shared by all KosmitaAI users.
   const SNAP_CLIENT_ID = '2edd7bee-5066-40f9-8de0-50f56e477575';
   const PROFILE_KEY = 'kosmitaai_snap_profile_v1';
-  const REDIRECT_URI = window.location.origin + window.location.pathname;
+  const REDIRECT_URI = window.location.origin + '/snapchat/callback/';
 
   const style = document.createElement('style');
   style.textContent = [
@@ -61,7 +61,7 @@
     '<div class="snap-profile" id="snapProfile" hidden><img id="snapAvatar" alt="Bitmoji" hidden><div><strong id="snapDisplayName"></strong><small>Połączono w tej karcie przeglądarki</small></div><button class="snap-action danger" id="snapDisconnect" type="button">Odłącz</button></div>',
     '<div class="snap-section" id="snapConnectSection">',
   '<p class="snap-muted">Połącz swoje konto Snapchat, aby wyświetlać nazwę użytkownika i Bitmoji. Każdy użytkownik łączy własne konto.</p>',
-  '<div class="snap-section"><label>Adres przekierowania skonfigurowany dla KosmitaAI</label><code class="snap-redirect" id="snapRedirectUri"></code></div>',
+  '<div class="snap-section"><label>Adres powrotu po logowaniu (dodaj go w Snap Kit)</label><code class="snap-redirect" id="snapRedirectUri"></code></div>',
   '<div class="snap-login-slot" id="snapLoginButton"></div><p class="snap-status" id="snapStatus" role="status">Ładowanie logowania Snapchat…</p>',
     '</div>',
     '<div class="snap-footer">KosmitaAI prosi wyłącznie o nazwę wyświetlaną i Bitmoji. Token logowania nie jest zapisywany. Przyciski „Udostępnij” przy odpowiedziach otwierają systemowy panel udostępniania — na telefonie możesz wybrać Snapchat, jeśli jest dostępny.</div>',
@@ -109,6 +109,34 @@
     }
   }
 
+
+  function receiveSnapProfile(profile) {
+    if (!profile || typeof profile !== 'object') return;
+    const safeProfile = {
+      displayName: typeof profile.displayName === 'string' ? profile.displayName.slice(0, 120) : '',
+      avatar: typeof profile.avatar === 'string' && /^https:\/\//i.test(profile.avatar) ? profile.avatar : ''
+    };
+    if (!safeProfile.displayName && !safeProfile.avatar) return;
+    try { sessionStorage.setItem(PROFILE_KEY, JSON.stringify(safeProfile)); } catch (_) {}
+    renderProfile();
+    setStatus('Konto Snapchat zostało połączone.');
+  }
+
+  window.addEventListener('message', event => {
+    if (event.origin !== window.location.origin) return;
+    if (!event.data || event.data.type !== 'KOSMITAAI_SNAP_AUTH_SUCCESS') return;
+    receiveSnapProfile(event.data.profile);
+  });
+
+  if ('BroadcastChannel' in window) {
+    const snapAuthChannel = new BroadcastChannel('kosmitaai-snap-auth-v1');
+    snapAuthChannel.addEventListener('message', event => {
+      if (event.data && event.data.type === 'KOSMITAAI_SNAP_AUTH_SUCCESS') {
+        receiveSnapProfile(event.data.profile);
+      }
+    });
+  }
+
   function mountSnapLoginButton() {
     const clientId = getClientId();
     const target = byId('snapLoginButton');
@@ -136,9 +164,7 @@
             if (!profile.displayName && !profile.avatar) {
               throw new Error('Snapchat nie zwrócił danych profilu. Sprawdź przyznane uprawnienia.');
             }
-            sessionStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
-            renderProfile();
-            setStatus('Konto Snapchat zostało połączone.');
+            receiveSnapProfile(profile);
           }).catch(function (error) {
             console.error('Snapchat Login Kit:', error);
             setStatus(error && error.message ? error.message : 'Nie udało się pobrać profilu Snapchat.');
