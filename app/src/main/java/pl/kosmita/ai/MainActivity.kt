@@ -65,7 +65,7 @@ private fun KosmitaWebScreen(onWebViewCreated: (WebView) -> Unit) {
         factory = { context ->
             WebView(context).apply {
                 setBackgroundColor(Color.rgb(17, 16, 25))
-                setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                setLayerType(View.LAYER_TYPE_SOFTWARE, null)
                 isVerticalScrollBarEnabled = false
                 isFocusable = true
                 isFocusableInTouchMode = true
@@ -79,7 +79,7 @@ private fun KosmitaWebScreen(onWebViewCreated: (WebView) -> Unit) {
                 settings.allowFileAccess = false
                 settings.allowContentAccess = false
                 settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+                settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
 
                 CookieManager.getInstance().setAcceptCookie(true)
                 CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
