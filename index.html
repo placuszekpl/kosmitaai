@@ -57,6 +57,8 @@ textarea::placeholder{color:#888194}
 .disclaimer{text-align:center;color:#777184;font-size:10px;padding-top:10px}
 .icon-btn{border:0;background:transparent;color:var(--muted);cursor:pointer;padding:7px;border-radius:8px}
 .icon-btn:hover{background:#282333;color:var(--white)}
+.voice-btn{width:43px;height:43px;flex:0 0 43px;border:1px solid #55436f;border-radius:11px;background:#302644;color:var(--white);font-size:18px;cursor:pointer;transition:.15s}
+.voice-btn:hover{background:#493664}.voice-btn.active{background:#7548d8;border-color:#a77bf2;box-shadow:0 0 0 3px #8957e533}
 @keyframes appear{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:700px){.sidebar{position:fixed;z-index:5;inset:0 auto 0 0;transform:translateX(-100%);transition:transform .2s;box-shadow:15px 0 45px #0008}.sidebar.open{transform:translateX(0)}.mobile-menu{display:block}.main{height:100dvh}.topbar{padding:0 14px}.messages{padding:18px 14px 24px}.bubble{max-width:90%}.composer-area{padding:10px 12px 14px}.welcome{padding:55px 12px}.welcome h1{font-size:22px}.status{font-size:10px}}
 
@@ -108,6 +110,7 @@ body{min-height:0}
     <div class="composer">
       <form class="input-box" id="form">
         <textarea id="input" rows="1" placeholder="Napisz wiadomość..." aria-label="Napisz wiadomość"></textarea>
+        <button class="voice-btn" id="voiceBtn" type="button" aria-label="Włącz rozmowę głosową" title="Rozmowa głosowa">🎙️</button>
         <button class="send" id="send" type="submit" aria-label="Wyślij wiadomość">➤</button>
       </form>
       <div class="disclaimer">KosmitaAI może popełniać błędy. Sprawdzaj ważne informacje.</div>
@@ -131,6 +134,10 @@ const sidebar = document.querySelector('#sidebar');
 let conversations = [];
 let activeId = null;
 let busy = false;
+let voiceMode = false;
+let recognition = null;
+let voiceSending = false;
+const voiceBtn = document.querySelector('#voiceBtn');
 
 function makeId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function setStatus(text, kind = '') { statusEl.textContent = '● ' + text; statusEl.className = 'status ' + kind; }
@@ -275,6 +282,97 @@ function restoreLocal() {
   renderHistory(); renderConversation();
 }
 function setBusy(value) { busy = value; send.disabled = value; input.disabled = value; }
+
+function stopVoice() {
+  voiceMode = false;
+  voiceSending = false;
+  if (recognition) {
+    try { recognition.onend = null; recognition.stop(); } catch (e) {}
+    recognition = null;
+  }
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  voiceBtn.classList.remove('active');
+  voiceBtn.textContent = '🎙️';
+  voiceBtn.setAttribute('aria-label', 'Włącz rozmowę głosową');
+  setStatus('Tryb głosowy wyłączony');
+}
+
+function startVoiceListening() {
+  if (!voiceMode || busy) return;
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    stopVoice();
+    setStatus('Ta przeglądarka nie obsługuje rozpoznawania mowy', 'bad');
+    return;
+  }
+  try {
+    recognition = new SpeechRecognition();
+    recognition.lang = 'pl-PL';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.onstart = () => setStatus('Słucham Cię…', 'busy');
+    recognition.onresult = event => {
+      const transcript = Array.from(event.results || [])
+        .map(result => result[0] && result[0].transcript ? result[0].transcript : '')
+        .join(' ').trim();
+      if (transcript) {
+        input.value = transcript;
+        voiceSending = true;
+        setStatus('Wysyłam Twoją wiadomość…', 'busy');
+      }
+    };
+    recognition.onerror = event => {
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        voiceMode = false;
+        voiceBtn.classList.remove('active');
+        voiceBtn.textContent = '🎙️';
+        setStatus('Zezwól stronie na dostęp do mikrofonu', 'bad');
+      } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
+        setStatus('Nie udało się rozpoznać mowy', 'bad');
+      }
+    };
+    recognition.onend = () => {
+      const shouldSend = voiceSending && voiceMode;
+      voiceSending = false;
+      recognition = null;
+      if (shouldSend) sendMessage();
+      else if (voiceMode && !busy) setStatus('Mikrofon gotowy');
+    };
+    recognition.start();
+  } catch (error) {
+    recognition = null;
+    setStatus('Nie udało się uruchomić mikrofonu', 'bad');
+  }
+}
+
+function speakAnswer(text) {
+  if (!voiceMode || !('speechSynthesis' in window) || !text) return;
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = 'pl-PL';
+  utterance.rate = 1;
+  utterance.pitch = 1;
+  utterance.onend = () => {
+    if (voiceMode) startVoiceListening();
+  };
+  utterance.onerror = () => {
+    if (voiceMode) startVoiceListening();
+  };
+  window.speechSynthesis.speak(utterance);
+}
+
+voiceBtn.addEventListener('click', () => {
+  if (voiceMode) {
+    stopVoice();
+    return;
+  }
+  voiceMode = true;
+  voiceBtn.classList.add('active');
+  voiceBtn.textContent = '⏹️';
+  voiceBtn.setAttribute('aria-label', 'Zatrzymaj rozmowę głosową');
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  startVoiceListening();
+});
 async function sendMessage(event) {
   event?.preventDefault();
   const text = input.value.trim();
@@ -292,6 +390,7 @@ async function sendMessage(event) {
     const answer = 'przepraszam ale mój leniwy tworca nie chce ruszyc dupy i nie wiem';
     pending.textContent = answer;
     addShareButton(pending.parentElement, answer);
+    speakAnswer(answer);
     c.contents.push({ role: 'model', parts: [{ text: answer }] });
     c.contents = c.contents.slice(-20); c.updated = Date.now();
     save(); renderHistory(); setStatus('Gotowy do rozmowy', 'good');
