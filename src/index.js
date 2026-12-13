@@ -106,6 +106,13 @@ async function finishSnapAuth(request, env, cors) {
   await env.DB.prepare("INSERT INTO snap_sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)").bind(await sha256(sessionToken), id, expiresAt, Date.now()).run();
   return json({ token: sessionToken, expiresAt, user: { id, displayName, avatar } }, 200, cors);
 }
+async function logoutRoute(request, env, cors) {
+  const header = request.headers.get("Authorization") || "";
+  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+  if (!token || token.length < 40) return json({ error: "Brak aktywnej sesji." }, 401, cors);
+  await env.DB.prepare("DELETE FROM snap_sessions WHERE token_hash=?").bind(await sha256(token)).run();
+  return json({ ok: true }, 200, cors);
+}
 async function conversationsRoute(request, env, cors) {
   const user = await requireUser(request, env);
   if (!user) return json({ error: "Zaloguj się przez Snapchat, aby korzystać z synchronizacji." }, 401, cors);
@@ -151,6 +158,7 @@ export default {
     try {
       if (url.pathname === "/auth/snapchat/start" && request.method === "GET") return await startSnapAuth(env);
       if (url.pathname === "/auth/snapchat/complete" && request.method === "POST") return await finishSnapAuth(request, env, cors);
+      if (url.pathname === "/auth/logout" && request.method === "POST") return await logoutRoute(request, env, cors);
       if (url.pathname === "/api/conversations" && (request.method === "GET" || request.method === "PUT")) return await conversationsRoute(request, env, cors);
       if (url.pathname !== "/" && url.pathname !== "/chat" ) return json({ error: "Nie znaleziono endpointu." }, 404, cors);
       if (request.method !== "POST") return json({ error: "Dozwolone jest tylko POST." }, 405, cors);
