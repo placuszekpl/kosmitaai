@@ -113,9 +113,9 @@ body{min-height:0}
       <option value="funny">😂 Zabawny</option>
       <option value="expert">🧠 Ekspert</option>
       <option value="teacher">📚 Nauczyciel</option>
-      <option value="concise">⚡ Konkretny</option>
+      <option value="concise">⚡ Konkretny</option><option value="custom">🎭 Własna...</option>
     </select>
-    <button class="web-toggle" id="webToggle" type="button" aria-pressed="false">🌐 Szukaj: OFF</button><button class="voice-reply-toggle" id="statsBtn" type="button">📊</button><button class="voice-reply-toggle" id="gamesBtn" type="button">🎮</button>
+    <button class="web-toggle" id="webToggle" type="button" aria-pressed="false">🌐 Szukaj: OFF</button><button class="voice-reply-toggle" id="liveVoiceBtn" type="button">🗣️ Live</button><button class="voice-reply-toggle" id="statsBtn" type="button">📊</button><button class="voice-reply-toggle" id="gamesBtn" type="button">🎮</button>
     <div class="status" id="status">● Gotowy do rozmowy</div>
   </header>
   <section class="chat-wrap" id="chatWrap">
@@ -131,7 +131,7 @@ body{min-height:0}
   <div class="composer-area">
     <div class="composer">
       <form class="input-box" id="form">
-        <textarea id="input" rows="1" placeholder="Napisz wiadomość..." aria-label="Napisz wiadomość"></textarea>
+        <input id="fileInput" type="file" accept="image/*,.txt,.md,.csv,.json" style="display:none"><button class="voice-btn" id="attachBtn" type="button" title="Analiza zdjęć i plików">📎</button><button class="voice-btn" id="imageGenBtn" type="button" title="Generator obrazów">🎨</button><textarea id="input" rows="1" placeholder="Napisz wiadomość..." aria-label="Napisz wiadomość"></textarea>
         <button class="voice-btn" id="voiceBtn" type="button" aria-label="Włącz rozmowę głosową" title="Rozmowa głosowa">🎙️</button>
         <button class="send" id="send" type="submit" aria-label="Wyślij wiadomość">➤</button>
       </form>
@@ -159,6 +159,7 @@ let busy = false;
 let voiceMode = false;
 let voiceReplyEnabled = localStorage.getItem('kosmitaai_voice_replies') === 'true';
 let selectedPersonality = localStorage.getItem('kosmitaai_personality') || 'friendly';
+let customPersonality = localStorage.getItem('kosmitaai_custom_personality') || '';
 let webSearchEnabled = localStorage.getItem('kosmitaai_web_search') === 'true';
 let historyQuery = ''; 
 const personalitySelect = document.querySelector('#personalitySelect');
@@ -173,6 +174,7 @@ function updateWebToggle() {
 }
 personalitySelect.addEventListener('change', () => {
   selectedPersonality = personalitySelect.value;
+  if (selectedPersonality === 'custom') { const style = prompt('Opisz własną osobowość KosmitaAI:'); if (!style || !style.trim()) { selectedPersonality='friendly'; personalitySelect.value='friendly'; return; } localStorage.setItem('kosmitaai_custom_personality',style.trim().slice(0,500)); setStatus('Własna osobowość zapisana','good'); return; }
   localStorage.setItem('kosmitaai_personality', selectedPersonality);
   setStatus('Osobowość: ' + personalityLabels[selectedPersonality], 'good');
 });
@@ -535,7 +537,7 @@ async function sendMessage(event) {
     const response = await fetch(API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', },
-      body: JSON.stringify({ contents: c.contents, personality: selectedPersonality, webSearch: webSearchEnabled })
+      body: JSON.stringify({ contents: c.contents, personality: selectedPersonality==='custom'?'friendly':selectedPersonality, customPersonality:selectedPersonality==='custom'?customPersonality:'', webSearch: webSearchEnabled })
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'Błąd serwera (' + response.status + ')');
@@ -556,6 +558,29 @@ async function sendMessage(event) {
 }
 
 document.querySelector('#form').addEventListener('submit', sendMessage);
+document.querySelector('#liveVoiceBtn').addEventListener('click',()=>{
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){setStatus('Ta przeglądarka nie obsługuje rozmowy głosowej na żywo.','bad');return;}
+ if(window.kosmitaLiveRecognition){window.kosmitaLiveRecognition.stop();window.kosmitaLiveRecognition=null;document.querySelector('#liveVoiceBtn').textContent='🗣️ Live';setStatus('Rozmowa na żywo wyłączona');return;}
+ const rec=new SR();window.kosmitaLiveRecognition=rec;rec.lang='pl-PL';rec.continuous=true;rec.interimResults=false;
+ rec.onresult=e=>{const t=e.results[e.results.length-1]?.[0]?.transcript?.trim();if(t&&!busy){input.value=t;sendMessage();}};
+ rec.onerror=()=>setStatus('Sprawdź uprawnienia mikrofonu.','bad');
+ rec.onend=()=>{if(window.kosmitaLiveRecognition===rec&&!busy){try{rec.start();}catch(e){}}};
+ try{rec.start();document.querySelector('#liveVoiceBtn').textContent='⏹ Live';setStatus('Słucham — mów do KosmitaAI','good');}catch(e){setStatus('Nie udało się uruchomić mikrofonu.','bad');}
+});
+document.querySelector('#attachBtn').addEventListener('click',()=>document.querySelector('#fileInput').click());
+document.querySelector('#fileInput').addEventListener('change',async e=>{
+ const file=e.target.files?.[0];if(!file)return;if(file.size>5*1024*1024){setStatus('Limit pliku to 5 MB.','bad');e.target.value='';return;}
+ setBusy(true);setStatus('Analizuję plik…','busy');
+ try{const fd=new FormData();fd.append('file',file);const r=await fetch(API_URL+'/analyze',{method:'POST',body:fd});const d=await r.json();if(!r.ok)throw new Error(d.error||'Błąd analizy');input.value='Przeanalizuj plik '+file.name+':\n'+(d.text||'');input.focus();setStatus('Analiza gotowa — dopisz pytanie i wyślij.','good');}
+ catch(err){setStatus(err.message||'Nie udało się przeanalizować pliku.','bad');}finally{setBusy(false);e.target.value='';}
+});
+document.querySelector('#imageGenBtn').addEventListener('click',async()=>{
+ const p=prompt('Opisz obraz, który mam wygenerować:');if(!p?.trim())return;setStatus('Generuję obraz…','busy');
+ try{const r=await fetch(API_URL+'/generate-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:p.trim()})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Generator niedostępny');const row=document.createElement('div');row.className='message assistant';const b=document.createElement('div');b.className='bubble';const img=document.createElement('img');img.className='message-image';img.src='data:image/png;base64,'+d.image;img.alt=p;b.append(img);row.append(b);messagesEl.append(row);setStatus('Obraz wygenerowany!','good');}
+ catch(err){setStatus(err.message||'Błąd generatora obrazów.','bad');}
+});
+
 document.querySelector('#historySearch').addEventListener('input',e=>{historyQuery=e.target.value.trim().toLowerCase();renderHistory();});
 document.querySelector('#statsBtn').addEventListener('click',()=>{
  const count=conversations.length, messages=conversations.reduce((n,c)=>n+(c.contents||[]).length,0), sent=conversations.reduce((n,c)=>n+(c.contents||[]).filter(m=>m.role==='user').length,0), pinned=conversations.filter(c=>c.pinned).length;
