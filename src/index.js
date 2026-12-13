@@ -84,7 +84,7 @@ async function finishSnapAuth(request, env, cors) {
   const meResponse = await fetch(SNAP_ME_URL, {
     method: "POST",
     headers: { "Authorization": "Bearer " + tokenData.access_token, "Content-Type": "application/json" },
-    body: JSON.stringify({ query: "{me{externalId displayName bitmoji{avatar}}}" })
+    body: JSON.stringify({ query: "{me{externalId displayName bitmoji{id}}}" })
   });
   const meData = await meResponse.json().catch(() => ({}));
   const me = meData?.data?.me;
@@ -94,7 +94,8 @@ async function finishSnapAuth(request, env, cors) {
 
   const userId = randomToken(16);
   const displayName = typeof me.displayName === "string" ? me.displayName.slice(0, 120) : "Użytkownik Snapchata";
-  const avatar = typeof me.bitmoji?.avatar === "string" && me.bitmoji.avatar.startsWith("https://") ? me.bitmoji.avatar.slice(0, 2000) : "";
+  const bitmojiId = typeof me.bitmoji?.id === "string" ? me.bitmoji.id : "";
+  const avatar = bitmojiId ? "https://sdk.bitmoji.com/me/sticker/" + encodeURIComponent(bitmojiId) : "";
   const existing = await env.DB.prepare("SELECT id FROM snap_users WHERE external_id=?").bind(me.externalId).first();
   const id = existing?.id || userId;
   await env.DB.prepare(
