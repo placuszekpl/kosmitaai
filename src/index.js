@@ -1,6 +1,6 @@
 const MODEL = "@cf/zai-org/glm-4.7-flash";
 const ALLOWED_ORIGINS = new Set(["https://kosmitaai.vercel.app", "http://localhost:3000"]);
-const SNAP_CLIENT_ID = "2edd7bee-5066-40f9-8de0-50f56e477575";
+
 const SNAP_REDIRECT_URI = "https://kosmitaai.vercel.app/snapchat/callback/";
 const SNAP_AUTH_URL = "https://accounts.snapchat.com/accounts/oauth2/auth";
 const SNAP_TOKEN_URL = "https://accounts.snapchat.com/accounts/oauth2/token";
@@ -43,11 +43,11 @@ async function requireUser(request, env) {
   return row || null;
 }
 async function startSnapAuth(env) {
-  if (!env.SNAP_CLIENT_SECRET) return new Response("Snapchat logowanie wymaga skonfigurowania sekretu po stronie Cloudflare.", { status: 503 });
+  if (!env.SNAP_CLIENT_ID || !env.SNAP_CLIENT_SECRET) return new Response("Snapchat wymaga skonfigurowania poufnego Client ID i Client Secret po stronie Cloudflare.", { status: 503 });
   const state = randomToken(32);
   await env.DB.prepare("INSERT INTO snap_oauth_states (state_hash, expires_at) VALUES (?, ?)").bind(await sha256(state), Date.now() + 10 * 60 * 1000).run();
   const url = new URL(SNAP_AUTH_URL);
-  url.searchParams.set("client_id", SNAP_CLIENT_ID);
+  url.searchParams.set("client_id", env.SNAP_CLIENT_ID);
   url.searchParams.set("redirect_uri", SNAP_REDIRECT_URI);
   url.searchParams.set("response_type", "code");
   url.searchParams.set("scope", [
@@ -70,7 +70,7 @@ async function finishSnapAuth(request, env, cors) {
   if (!savedState) return json({ error: "Sesja logowania wygasła lub jest nieprawidłowa. Spróbuj ponownie." }, 400, cors);
   await env.DB.prepare("DELETE FROM snap_oauth_states WHERE state_hash=?").bind(stateHash).run();
 
-  const basic = btoa(SNAP_CLIENT_ID + ":" + env.SNAP_CLIENT_SECRET);
+  const basic = btoa(env.SNAP_CLIENT_ID + ":" + env.SNAP_CLIENT_SECRET);
   const tokenResponse = await fetch(SNAP_TOKEN_URL, {
     method: "POST",
     headers: { "Authorization": "Basic " + basic, "Content-Type": "application/x-www-form-urlencoded" },
