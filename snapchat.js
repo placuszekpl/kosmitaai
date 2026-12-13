@@ -18,7 +18,11 @@
   function close(){overlay.classList.remove('open');byId('snapchatNav').classList.remove('active');byId('assistantNav')?.classList.add('active')}
   byId('snapchatNav').addEventListener('click',open);byId('snapCloseSettings').addEventListener('click',close);overlay.addEventListener('click',e=>{if(e.target===overlay)close()});
   byId('snapLogin').addEventListener('click',()=>{byId('snapStatus').textContent='Przekierowuję do bezpiecznego logowania Snapchat…';location.href=API_URL+'/auth/snapchat/start'});
-  byId('snapDisconnect').addEventListener('click',()=>{localStorage.removeItem(TOKEN_KEY);localStorage.removeItem(USER_KEY);render();byId('snapStatus').textContent='Wylogowano z KosmitaAI.';window.dispatchEvent(new Event('kosmita-auth-changed'))});
+  byId('snapDisconnect').addEventListener('click',async()=>{
+    const token=localStorage.getItem(TOKEN_KEY)||'';
+    try{if(token)await fetch(API_URL+'/auth/logout',{method:'POST',headers:{'Authorization':'Bearer '+token}})}catch(_){}
+    localStorage.removeItem(TOKEN_KEY);localStorage.removeItem(USER_KEY);render();byId('snapStatus').textContent='Wylogowano z KosmitaAI.';window.dispatchEvent(new Event('kosmita-auth-changed'));
+  });
   render();window.dispatchEvent(new Event('kosmita-auth-changed'));
   window.kosmitaShareAnswer=async function(text){const value=String(text||'').trim();if(!value)return;try{if(navigator.share)await navigator.share({title:'Odpowiedź z KosmitaAI',text:value});else if(navigator.clipboard)await navigator.clipboard.writeText(value);else window.prompt('Skopiuj odpowiedź:',value)}catch(e){if(e?.name!=='AbortError')byId('snapStatus').textContent='Nie udało się udostępnić odpowiedzi.'}};
 })();
