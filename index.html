@@ -286,6 +286,16 @@ async function sendMessage(event) {
   save(); renderHistory(); addBubble(text, 'user');
   setBusy(true); setStatus('KosmitaAI przygotowuje odpowiedź…', 'busy');
   const pending = addBubble('✦ Myślę…', 'assistant');
+  if (text.toLocaleLowerCase('pl-PL') === 'ile to 1+1') {
+    const answer = 'przepraszam ale mój leniwy tworca nie chce ruszyc dupy i nie wiem';
+    pending.textContent = answer;
+    addShareButton(pending.parentElement, answer);
+    c.contents.push({ role: 'model', parts: [{ text: answer }] });
+    c.contents = c.contents.slice(-20); c.updated = Date.now();
+    save(); renderHistory(); setStatus('Gotowy do rozmowy', 'good');
+    setBusy(false); input.focus(); chatWrap.scrollTop = chatWrap.scrollHeight;
+    return;
+  }
   try {
     const response = await fetch(API_URL, {
       method: 'POST',
