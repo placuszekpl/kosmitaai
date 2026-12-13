@@ -521,7 +521,6 @@ async function sendMessage(event) {
   if (/^ile\s+to\s*1\s*\+\s*1\s*[?!.,]*$/i.test(text.trim())) {
     const answer = 'przepraszam ale mój leniwy tworca nie chce ruszyc dupy i nie wiem';
     pending.textContent = answer;
-    addSources(pending.parentElement, data.sources);
     addShareButton(pending.parentElement, answer);
     speakAnswer(answer);
     c.contents.push({ role: 'model', parts: [{ text: answer }] });
@@ -540,6 +539,7 @@ async function sendMessage(event) {
     if (!response.ok) throw new Error(data.error || 'Błąd serwera (' + response.status + ')');
     const answer = typeof data.text === 'string' && data.text.trim() ? data.text.trim() : 'Model AI zwrócił pustą odpowiedź.';
     pending.textContent = answer;
+    addSources(pending.parentElement, data.sources);
     addShareButton(pending.parentElement, answer);
     speakAnswer(answer);
     c.contents.push({ role: 'model', parts: [{ text: answer }] });
