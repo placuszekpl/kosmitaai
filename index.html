@@ -206,7 +206,8 @@ function renderWelcome() {
   const mark = document.createElement('div'); mark.className = 'welcome-mark'; mark.textContent = '✦';
   const h = document.createElement('h1'); h.textContent = 'Cześć! Jestem KosmitaAI';
   const p = document.createElement('p'); p.textContent = 'Twój osobisty asystent. W czym mogę Ci pomóc?';
-  welcome.append(mark, h, p); messagesEl.append(welcome);
+  const snap = document.createElement('p'); snap.textContent = 'snap: jeszczeniewiem2'; snap.style.marginTop = '8px';
+  welcome.append(mark, h, p, snap); messagesEl.append(welcome);
 }
 function addShareButton(bubble, text) {
   if (!bubble || bubble.querySelector('.share-answer')) return;
