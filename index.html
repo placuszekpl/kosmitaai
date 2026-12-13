@@ -100,7 +100,7 @@ body{min-height:0}
   <div class="nav-item active" id="assistantNav">◈ &nbsp;Asystent AI</div>
   <div class="nav-item" id="historyNav">◷ &nbsp;Historia rozmów</div>
   <div class="section-label">OSTATNIE ROZMOWY</div>
-  <div class="history-list" id="historyList"></div>
+  <input id="historySearch" class="feature-select" style="width:100%;max-width:none;margin:8px 0" placeholder="🔎 Szukaj w historii..."><div class="history-list" id="historyList"></div>
   <div class="sidebar-bottom"><div style="margin-bottom:10px;color:var(--muted);font-size:11px">Nick Snapa osoby, która to zrobiła: kosmitaoficial</div>TWÓJ ASYSTENT<strong>✦ KosmitaAI</strong><span>Tryb gościa: korzystaj bez logowania. Opcjonalnie połącz konto Google lub Snapchat, aby synchronizować historię.</span></div>
 </aside>
 <main class="main">
@@ -115,7 +115,7 @@ body{min-height:0}
       <option value="teacher">📚 Nauczyciel</option>
       <option value="concise">⚡ Konkretny</option>
     </select>
-    <button class="web-toggle" id="webToggle" type="button" aria-pressed="false">🌐 Szukaj: OFF</button>
+    <button class="web-toggle" id="webToggle" type="button" aria-pressed="false">🌐 Szukaj: OFF</button><button class="voice-reply-toggle" id="statsBtn" type="button">📊</button><button class="voice-reply-toggle" id="gamesBtn" type="button">🎮</button>
     <div class="status" id="status">● Gotowy do rozmowy</div>
   </header>
   <section class="chat-wrap" id="chatWrap">
@@ -160,6 +160,7 @@ let voiceMode = false;
 let voiceReplyEnabled = localStorage.getItem('kosmitaai_voice_replies') === 'true';
 let selectedPersonality = localStorage.getItem('kosmitaai_personality') || 'friendly';
 let webSearchEnabled = localStorage.getItem('kosmitaai_web_search') === 'true';
+let historyQuery = ''; 
 const personalitySelect = document.querySelector('#personalitySelect');
 const webToggle = document.querySelector('#webToggle');
 const personalityLabels = { friendly:'Przyjazny', funny:'Zabawny', expert:'Ekspert', teacher:'Nauczyciel', concise:'Konkretny' };
@@ -264,16 +265,17 @@ async function syncConversations(replaceRemote = false) {
 }
 function renderHistory() {
   historyList.innerHTML = '';
-  conversations.slice().reverse().forEach(c => {
+  conversations.filter(c => !historyQuery || String(c.title || '').toLowerCase().includes(historyQuery) || (c.contents || []).some(m => (m.parts || []).some(p => String(p.text || '').toLowerCase().includes(historyQuery)))).sort((a,b) => Number(!!b.pinned)-Number(!!a.pinned) || Number(b.updated||0)-Number(a.updated||0)).forEach(c => {
     const item = document.createElement('div');
     item.className = 'history-item' + (c.id === activeId ? ' active' : '');
     const icon = document.createElement('b'); icon.textContent = '◦';
     const label = document.createElement('span'); label.textContent = c.title;
+    const pin = document.createElement('button'); pin.type='button'; pin.className='history-delete'; pin.textContent=c.pinned?'★':'☆'; pin.title='Przypnij / odepnij'; pin.addEventListener('click',e=>{e.stopPropagation();c.pinned=!c.pinned;save();renderHistory();});
     const remove = document.createElement('button');
     remove.type = 'button'; remove.className = 'history-delete'; remove.textContent = '🗑️';
     remove.title = 'Usuń rozmowę'; remove.setAttribute('aria-label', 'Usuń rozmowę: ' + c.title);
     remove.addEventListener('click', event => { event.stopPropagation(); deleteConversation(c.id); });
-    item.append(icon, label, remove); item.title = c.title;
+    item.append(icon, label, pin, remove); item.title = c.title;
     item.addEventListener('click', () => openConversation(c.id));
     historyList.append(item);
   });
@@ -554,6 +556,16 @@ async function sendMessage(event) {
 }
 
 document.querySelector('#form').addEventListener('submit', sendMessage);
+document.querySelector('#historySearch').addEventListener('input',e=>{historyQuery=e.target.value.trim().toLowerCase();renderHistory();});
+document.querySelector('#statsBtn').addEventListener('click',()=>{
+ const count=conversations.length, messages=conversations.reduce((n,c)=>n+(c.contents||[]).length,0), sent=conversations.reduce((n,c)=>n+(c.contents||[]).filter(m=>m.role==='user').length,0), pinned=conversations.filter(c=>c.pinned).length;
+ alert('📊 STATYSTYKI KOSMITAAI\\nRozmowy: '+count+'\\nWiadomości: '+messages+'\\nWysłane: '+sent+'\\nPrzypięte: '+pinned);
+});
+document.querySelector('#gamesBtn').addEventListener('click',()=>{
+ const mode=prompt('🎮 TRYB GIER\\n1 — Zgadnij liczbę\\n2 — Quiz');
+ if(mode==='1'){const target=Math.floor(Math.random()*20)+1;const g=prompt('Zgadnij liczbę od 1 do 20');alert(!g?'Anulowano.':Number(g)===target?'🎉 Brawo!':'Nie tym razem. Liczba: '+target);}
+ if(mode==='2'){const q=[['Stolica Australii?','canberra'],['Ile boków ma sześciokąt?','6'],['Najbliższa Słońcu planeta?','merkury']][Math.floor(Math.random()*3)];const a=prompt(q[0]);alert(String(a||'').trim().toLowerCase()===q[1]?'✅ Dobrze!':'❌ Odpowiedź: '+q[1]);}
+});
 document.querySelector('#newChat').addEventListener('click', newChat);
 document.querySelector('#assistantNav').addEventListener('click', () => { if (!busy) { renderConversation(); sidebar.classList.remove('open'); } });
 document.querySelector('#historyNav').addEventListener('click', () => {
