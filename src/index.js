@@ -451,7 +451,7 @@ export default {
       if (url.pathname === "/rooms" && request.method === "GET") return await listSharedRoomsRoute(request, env, cors);
       if (url.pathname === "/rooms" && request.method === "POST") return await createSharedRoomRoute(request, env, cors);
       if (url.pathname === "/rooms/join" && request.method === "POST") return await joinSharedRoomRoute(request, env, cors);
-      const sharedRoomMatch = url.pathname.match(/^\\/rooms\\/([a-f0-9]{32})\\/(messages|ask)$/);
+      const sharedRoomMatch = url.pathname.match(/^\/rooms\/([a-f0-9]{32})\/(messages|ask)$/);
       if (sharedRoomMatch && sharedRoomMatch[2] === "messages" && request.method === "GET") {
         return await listSharedRoomMessagesRoute(request, env, cors, sharedRoomMatch[1]);
       }
