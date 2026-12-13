@@ -342,9 +342,10 @@ async function startVoiceListening() {
       const mimeType = recorder?.mimeType || 'audio/webm';
       const audioBlob = new Blob(audioChunks, { type: mimeType });
       audioChunks = [];
+      voiceBtn.textContent = '🎙️';
+      voiceBtn.setAttribute('aria-label', 'Wyłącz tryb głosowy');
       if (!audioBlob.size) {
-        setStatus('Nie wykryto nagrania. Spróbuj ponownie.', 'bad');
-        startVoiceListening();
+        setStatus('Nie wykryto nagrania. Kliknij mikrofon, aby spróbować ponownie.', 'bad');
         return;
       }
       try {
@@ -359,8 +360,7 @@ async function startVoiceListening() {
         input.value = transcript;
         sendMessage();
       } catch (error) {
-        setStatus(error.message || 'Błąd rozpoznawania mowy', 'bad');
-        if (voiceMode) setTimeout(() => startVoiceListening(), 900);
+        setStatus(error.message || 'Błąd rozpoznawania mowy. Kliknij mikrofon, aby spróbować ponownie.', 'bad');
       }
     };
     mediaRecorder.start();
@@ -382,12 +382,15 @@ function speakAnswer(text) {
   utterance.lang = 'pl-PL';
   utterance.rate = 1;
   utterance.pitch = 1;
-  utterance.onend = () => {
-    if (voiceMode) startVoiceListening();
+  const finishReply = () => {
+    voiceMode = false;
+    voiceBtn.classList.remove('active');
+    voiceBtn.textContent = '🎙️';
+    voiceBtn.setAttribute('aria-label', 'Włącz rozmowę głosową');
+    setStatus('Odpowiedź odczytana. Kliknij mikrofon, aby mówić ponownie.', 'good');
   };
-  utterance.onerror = () => {
-    if (voiceMode) startVoiceListening();
-  };
+  utterance.onend = finishReply;
+  utterance.onerror = finishReply;
   window.speechSynthesis.speak(utterance);
 }
 
