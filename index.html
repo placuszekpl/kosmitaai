@@ -33,6 +33,9 @@ button,textarea{font:inherit}
 .mobile-menu{display:none}
 .top-title{font-size:16px;font-weight:750}
 .status{margin-left:auto;color:var(--muted);font-size:11px}
+.voice-reply-toggle{border:1px solid #493664;background:#302644;color:var(--white);border-radius:9px;padding:8px 11px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap}
+.voice-reply-toggle:hover{background:#493664}
+.voice-reply-toggle[aria-pressed="true"]{border-color:#83dba9;color:#a8efc5}
 .status.good{color:var(--green)}.status.bad{color:var(--red)}.status.busy{color:var(--light)}
 .chat-wrap{flex:1;min-height:0;overflow:auto;scrollbar-color:#40364e transparent}
 .messages{width:min(920px,100%);margin:0 auto;padding:24px 28px 30px;display:flex;flex-direction:column;gap:18px}
@@ -94,6 +97,7 @@ body{min-height:0}
   <header class="topbar">
     <button class="icon-btn mobile-menu" id="menuBtn" aria-label="Otwórz menu">☰</button>
     <div class="top-title">Asystent AI</div>
+    <button class="voice-reply-toggle" id="voiceReplyToggle" type="button" aria-pressed="false">🔇 Głos: wyłączony</button>
     <div class="status" id="status">● Gotowy do rozmowy</div>
   </header>
   <section class="chat-wrap" id="chatWrap">
@@ -135,12 +139,26 @@ let conversations = [];
 let activeId = null;
 let busy = false;
 let voiceMode = false;
+let voiceReplyEnabled = localStorage.getItem('kosmitaai_voice_replies') === 'true';
 let recognition = null;
 let voiceSending = false;
 let mediaRecorder = null;
 let mediaStream = null;
 let audioChunks = [];
 const voiceBtn = document.querySelector('#voiceBtn');
+const voiceReplyToggle = document.querySelector('#voiceReplyToggle');
+function updateVoiceReplyToggle() {
+  voiceReplyToggle.textContent = voiceReplyEnabled ? '🔊 Głos: włączony' : '🔇 Głos: wyłączony';
+  voiceReplyToggle.setAttribute('aria-pressed', String(voiceReplyEnabled));
+  voiceReplyToggle.title = voiceReplyEnabled ? 'Odpowiedzi będą czytane na głos' : 'Odpowiedzi będą tylko tekstowe';
+}
+voiceReplyToggle.addEventListener('click', () => {
+  voiceReplyEnabled = !voiceReplyEnabled;
+  localStorage.setItem('kosmitaai_voice_replies', String(voiceReplyEnabled));
+  if (!voiceReplyEnabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+  updateVoiceReplyToggle();
+  setStatus(voiceReplyEnabled ? 'Odpowiedzi głosowe włączone' : 'Odpowiedzi tylko tekstowe', 'good');
+});
 
 function makeId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function setStatus(text, kind = '') { statusEl.textContent = '● ' + text; statusEl.className = 'status ' + kind; }
@@ -376,21 +394,14 @@ async function startVoiceListening() {
 }
 
 function speakAnswer(text) {
-  if (!voiceMode || !('speechSynthesis' in window) || !text) return;
+  if (!voiceReplyEnabled || !('speechSynthesis' in window) || !text) return;
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = 'pl-PL';
   utterance.rate = 1;
   utterance.pitch = 1;
-  const finishReply = () => {
-    voiceMode = false;
-    voiceBtn.classList.remove('active');
-    voiceBtn.textContent = '🎙️';
-    voiceBtn.setAttribute('aria-label', 'Włącz rozmowę głosową');
-    setStatus('Odpowiedź odczytana. Kliknij mikrofon, aby mówić ponownie.', 'good');
-  };
-  utterance.onend = finishReply;
-  utterance.onerror = finishReply;
+  utterance.onend = () => setStatus('Odpowiedź odczytana.', 'good');
+  utterance.onerror = () => setStatus('Nie udało się odczytać odpowiedzi.', 'bad');
   window.speechSynthesis.speak(utterance);
 }
 
@@ -470,6 +481,7 @@ document.querySelector('#menuBtn').addEventListener('click', () => sidebar.class
 input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 180) + 'px'; });
 input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } });
 
+updateVoiceReplyToggle();
 restoreLocal();
 if (!current()) newChat();
 window.addEventListener('kosmita-auth-changed', () => {
