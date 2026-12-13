@@ -78,14 +78,43 @@
       list.append(button);
     });
   }
+  function renderAuthHint(message, needsLogin) {
+    const hint = $('sharedAuthHint');
+    hint.replaceChildren();
+    const label = document.createElement('div');
+    label.textContent = message;
+    hint.append(label);
+    if (!needsLogin) return;
+    const actions = document.createElement('div');
+    actions.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-top:8px';
+    [['googleNav', 'Konto Google'], ['snapchatNav', 'Konto Snapchat']].forEach(([id, text]) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'shared-btn secondary';
+      button.textContent = text;
+      button.addEventListener('click', () => {
+        close();
+        $(id)?.click();
+      });
+      actions.append(button);
+    });
+    hint.append(actions);
+  }
   async function loadRooms() {
     if (!token()) {
-      $('sharedAuthHint').textContent = 'Wspólne pokoje wymagają zalogowania. Kliknij Konto Google lub Konto Snapchat w menu.';
+      renderAuthHint('Zaloguj się, aby tworzyć wspólne pokoje i dołączać do znajomych.', true);
+      rooms = [];
+      activeRoom = null;
       $('sharedRoomList').replaceChildren();
+      $('sharedMessages').replaceChildren();
+      $('sharedActiveRoom').classList.add('shared-hidden');
+      $('sharedEmpty').classList.remove('shared-hidden');
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = null;
       return;
     }
     try {
-      $('sharedAuthHint').textContent = 'Konto połączone. Możesz tworzyć pokoje lub dołączać kodem.';
+      renderAuthHint('Konto połączone. Możesz tworzyć pokoje lub dołączać kodem.', false);
       const data = await api('/rooms');
       rooms = Array.isArray(data.rooms) ? data.rooms : [];
       renderRoomList();
