@@ -276,8 +276,87 @@ async function transcribeAudioRoute(request, env, cors) {
   return json({ text: transcript }, 200, cors);
 }
 
+
+const YAPPER_CHANNEL_ID = "808d9e86-d281-4331-af16-6f475723c4d9";
+
+async function verifyYapperSignature(rawBody, signature, secret) {
+  if (!signature || !secret) return false;
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const digest = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(rawBody)));
+  const hex = Array.from(digest, b => b.toString(16).padStart(2, "0")).join("");
+  const expected = "sha256=" + hex;
+  if (signature.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= signature.charCodeAt(i) ^ expected.charCodeAt(i);
+  return diff === 0;
+}
+
+async function answerYapperMessage(data, env) {
+  if (!env.YAPPER_BOT_TOKEN || !env.AI || typeof env.AI.run !== "function") {
+    throw new Error("Brak konfiguracji KosmitaAI/Yapper.");
+  }
+  if (!data || data.channel_id !== YAPPER_CHANNEL_ID || data.author_bot === true) return;
+  const userText = typeof data.content === "string" ? data.content.trim().slice(0, 5000) : "";
+  if (!userText) return;
+
+  const result = await env.AI.run(MODEL, {
+    messages: [
+      { role: "system", content: "Jesteś KosmitaAI, pomocnym asystentem na serwerze Yapper. Odpowiadaj po polsku, naturalnie, jasno i zgodnie z zasadami bezpieczeństwa. Odpowiedź powinna być zwięzła, chyba że pytanie wymaga szczegółów." },
+      { role: "user", content: userText }
+    ],
+    max_completion_tokens: 1000,
+    temperature: 0.7,
+    chat_template_kwargs: { enable_thinking: false },
+    response_format: { type: "text" }
+  });
+  const choice = result?.choices?.[0], content = choice?.message?.content;
+  const candidates = [result?.response, result?.output_text, result?.text, content,
+    Array.isArray(content) ? content.map(p => typeof p?.text === "string" ? p.text : "").join("\\n") : "",
+    choice?.text, result?.result?.response, result?.result?.output_text];
+  const answer = candidates.find(v => typeof v === "string" && v.trim())?.trim();
+  if (!answer) throw new Error("KosmitaAI zwróciło pustą odpowiedź.");
+
+  const response = await fetch("https://www.yapper.website/api/bot/v1/channels/" +
+    encodeURIComponent(YAPPER_CHANNEL_ID) + "/messages", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bot " + env.YAPPER_BOT_TOKEN,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ content: answer.slice(0, 2000), reply_to: data.id })
+    });
+  if (!response.ok) {
+    const details = await response.text().catch(() => "");
+    throw new Error("Yapper API (" + response.status + "): " + details.slice(0, 180));
+  }
+}
+
+async function yapperWebhookRoute(request, env, ctx) {
+  if (!env.YAPPER_WEBHOOK_SECRET) return json({ error: "Brak sekretu webhooka Yapper." }, 503);
+  const rawBody = await request.text();
+  const signature = request.headers.get("X-Yapper-Signature") || "";
+  if (!(await verifyYapperSignature(rawBody, signature, env.YAPPER_WEBHOOK_SECRET))) {
+    return json({ error: "Nieprawidłowy podpis webhooka." }, 401);
+  }
+  let payload;
+  try { payload = JSON.parse(rawBody); } catch (_) {
+    return json({ error: "Nieprawidłowy JSON." }, 400);
+  }
+  if (payload?.event !== "message") return json({ ok: true, ignored: true }, 200);
+  if (!ctx || typeof ctx.waitUntil !== "function") {
+    return json({ error: "Brak obsługi zadań w tle." }, 503);
+  }
+  ctx.waitUntil(answerYapperMessage(payload.data, env).catch(error => {
+    console.error("Yapper bot error:", error?.message || error);
+  }));
+  return json({ ok: true }, 200);
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin") || "";
     const cors = corsHeaders(origin);
@@ -285,6 +364,7 @@ export default {
     if (origin && cors["Access-Control-Allow-Origin"] === "null") return json({ error: "Niedozwolone źródło żądania." }, 403, cors);
 
     try {
+      if (url.pathname === "/yapper/webhook" && request.method === "POST") return await yapperWebhookRoute(request, env, ctx);
       if (url.pathname === "/transcribe" && request.method === "POST") return await transcribeAudioRoute(request, env, cors);
       if (url.pathname === "/analyze" && request.method === "POST") {
         if (!env.AI || typeof env.AI.run !== "function") return json({error:"Analiza plików nie jest dostępna."},503,cors);
