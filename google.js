@@ -92,5 +92,6 @@
       initialized = true; $('googleStatus').textContent = '';
     } catch (error) { $('googleStatus').textContent = error.message || tr('Nie udało się uruchomić logowania Google.'); }
   }
+  window.addEventListener('kosmita-language-changed', localizeGoogle);
   render();
 })();
