@@ -498,7 +498,11 @@ if ('serviceWorker' in navigator) window.addEventListener('load', () => navigato
     document.querySelector('#input').setAttribute('aria-label',d.placeholder);
     document.querySelector('#attachBtn').title=d.attach;
     document.querySelector('#send').setAttribute('aria-label',d.send);
-    document.querySelector('#menuBtn').setAttribute('aria-label',d.menuOpen);\n    const sideNick=document.querySelector('.sidebar-bottom div');if(sideNick)sideNick.textContent=d.ownerNick;\n    const sideStrong=document.querySelector('.sidebar-bottom strong');if(sideStrong)sideStrong.textContent='✦ KosmitaAI';\n    const sideText=document.querySelector('.sidebar-bottom span');if(sideText)sideText.textContent=d.guestMode;\n    const stats=document.querySelector('#statsBtn');if(stats){stats.title=d.statsTitle;stats.setAttribute('aria-label',d.statsTitle);}\n    const welcomeSnap=document.querySelector('#welcome p:last-child');if(welcomeSnap)welcomeSnap.textContent=d.snap;
+    document.querySelector('#menuBtn').setAttribute('aria-label',d.menuOpen);
+    const sideNick=document.querySelector('.sidebar-bottom div');if(sideNick)sideNick.textContent=d.ownerNick;
+    const sideStrong=document.querySelector('.sidebar-bottom strong');if(sideStrong)sideStrong.textContent='✦ KosmitaAI';
+    const sideText=document.querySelector('.sidebar-bottom span');if(sideText)sideText.textContent=d.guestMode;
+    const stats=document.querySelector('#statsBtn');if(stats){stats.title=d.statsTitle;stats.setAttribute('aria-label',d.statsTitle);}\n    const welcomeSnap=document.querySelector('#welcome p:last-child');if(welcomeSnap)welcomeSnap.textContent=d.snap;
     document.querySelectorAll('.disclaimer')[0].textContent=d.disclaimer;
     document.querySelectorAll('.disclaimer a')[0].textContent=d.privacy;
     const h=document.querySelector('#welcome h1');if(h)h.textContent=d.welcome;
@@ -507,7 +511,9 @@ if ('serviceWorker' in navigator) window.addEventListener('load', () => navigato
     if(voice){voice.textContent=localStorage.getItem('kosmitaai_voice_replies')==='true'?d.voiceOn:d.voiceOff;voice.title=localStorage.getItem('kosmitaai_voice_replies')==='true'?d.voiceOnTitle:d.voiceOffTitle;}
     window.kosmitaLanguage=code;
     const status=document.querySelector('#status');if(status)status.textContent='● '+tr('Gotowy do rozmowy');
-    updateVoiceReplyToggle();\n    renderHistory();\n    if(!busy)renderConversation();\n    window.dispatchEvent(new Event('kosmita-language-changed'));
+    updateVoiceReplyToggle();
+    renderHistory();
+    if(!busy)renderConversation();\n    window.dispatchEvent(new Event('kosmita-language-changed'));
     if(typeof window.kosmitaRefreshExternalTranslations==='function')window.kosmitaRefreshExternalTranslations();
     if(typeof window.kosmitaRenderHistoryTranslations==='function')window.kosmitaRenderHistoryTranslations();
   }
