@@ -356,8 +356,18 @@ async function handleYapperCommand(data, env) {
 
   const args = String(data.args ?? typedCommand?.[1] ?? "").trim().toLowerCase().replace(/\s+/g, " ");
   if (args === "set channel" || args === "set-channel") {
-    const channel = await yapperApi(env, "GET", "/channels/" + encodeURIComponent(channelId));
-    if (String(channel?.server_id || "") !== String(serverId) || !["text", "text_channel"].includes(String(channel?.kind || channel?.type || "text"))) {
+    const channelList = await yapperApi(
+      env,
+      "GET",
+      "/servers/" + encodeURIComponent(serverId) + "/channels?type=text"
+    );
+    const channels = Array.isArray(channelList)
+      ? channelList
+      : Array.isArray(channelList?.channels)
+        ? channelList.channels
+        : [];
+    const channel = channels.find(item => String(item?.id || "") === String(channelId));
+    if (!channel || String(channel.server_id || "") !== String(serverId) || String(channel.type || "") !== "text") {
       await sendYapperMessage(env, channelId, "Nie mogę ustawić tego kanału. Wybierz zwykły kanał tekstowy na tym serwerze.", data.id);
       return true;
     }
