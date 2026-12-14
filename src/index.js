@@ -351,7 +351,7 @@ async function handleYapperCommand(data, env) {
     return true;
   }
 
-  const args = String(data.args || "").trim().toLowerCase().replace(/\\s+/g, " ");
+  const args = String(data.args || "").trim().toLowerCase().replace(/\s+/g, " ");
   if (args === "set channel" || args === "set-channel") {
     const channel = await yapperApi(env, "GET", "/channels/" + encodeURIComponent(channelId));
     if (String(channel?.server_id || "") !== String(serverId) || !["text", "text_channel"].includes(String(channel?.kind || channel?.type || "text"))) {
@@ -428,6 +428,8 @@ async function answerYapperMessage(data, env) {
   await sendYapperMessage(env, channelId, answer, data.id);
 }
 
+let yapperCommandsRegistered = false;
+
 async function yapperWebhookRoute(request, env, ctx) {
   if (!env.YAPPER_WEBHOOK_SECRET) return json({ error: "Brak sekretu webhooka Yapper." }, 503);
   const rawBody = await request.text();
@@ -443,7 +445,13 @@ async function yapperWebhookRoute(request, env, ctx) {
   if (!ctx || typeof ctx.waitUntil !== "function") {
     return json({ error: "Brak obsługi zadań w tle." }, 503);
   }
-  ctx.waitUntil(answerYapperMessage(payload.data, env).catch(error => {
+  ctx.waitUntil((async () => {
+    if (!yapperCommandsRegistered) {
+      await ensureYapperCommands(env);
+      yapperCommandsRegistered = true;
+    }
+    await answerYapperMessage(payload.data, env);
+  })().catch(error => {
     console.error("Yapper bot error:", error?.message || error);
   }));
   return json({ ok: true }, 200);
