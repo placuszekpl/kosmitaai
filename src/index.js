@@ -529,8 +529,11 @@ export default {
       if (!env.AI || typeof env.AI.run !== "function") return json({ error: "Brak bindingu Workers AI (AI)." }, 503, cors);
       const personality = typeof body.personality === "string" && PERSONALITIES[body.personality] ? body.personality : "friendly";
       const customStyle = typeof body.customPersonality === "string" ? body.customPersonality.trim().slice(0, 500) : "";
+      const languageNames = { pl: "polskim", en: "angielskim", de: "niemieckim", es: "hiszpańskim" };
+      const selectedLanguage = typeof body.language === "string" && Object.prototype.hasOwnProperty.call(languageNames, body.language) ? body.language : "pl";
+      const languageInstruction = "KRYTYCZNA INSTRUKCJA JĘZYKOWA: całą odpowiedź dla użytkownika napisz wyłącznie po " + languageNames[selectedLanguage] + ". Dotyczy to pierwszego zdania, wyjaśnień, list, nagłówków, przykładów i pytań. Nie dopasowuj języka do języka wiadomości użytkownika ani wcześniejszej historii — obowiązuje język wybrany w ustawieniach KosmitaAI. Zmień język tylko wtedy, gdy użytkownik wyraźnie poprosi o odpowiedź w innym języku. Nazwy własne, adresy URL i fragmenty kodu pozostaw bez zmian. Jeśli cytujesz tekst w innym języku, wyjaśnij go po " + languageNames[selectedLanguage] + ".";
       const messages = [
-        { role: "system", content: "Jesteś Kosmita AI, pomocnym asystentem. Odpowiadaj w języku " + ({pl:"polskim",en:"angielskim",de:"niemieckim",es:"hiszpańskim"}[body.language] || "polskim") + ". Zawsze używaj wybranego języka, chyba że użytkownik wyraźnie poprosi o inny. Przestrzegaj zasad bezpieczeństwa. " + PERSONALITIES[personality] + (customStyle ? " Dodatkowy styl użytkownika: " + customStyle : "") },
+        { role: "system", content: "Jesteś Kosmita AI, pomocnym asystentem. " + languageInstruction + " Przestrzegaj zasad bezpieczeństwa. " + PERSONALITIES[personality] + (customStyle ? " Dodatkowy styl użytkownika: " + customStyle : "") },
         ...contents.map(item => ({
           role: item.role === "model" || item.role === "assistant" ? "assistant" : "user",
           content: Array.isArray(item.parts) ? item.parts.map(p => typeof p.text === "string" ? p.text : "").join("\\n").slice(0, 6000) : String(item.content || "").slice(0, 6000)
