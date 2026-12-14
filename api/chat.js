@@ -46,7 +46,9 @@ REAKCJE NA SAME MEMY — BARDZO WAŻNE:
     });
     const data = await response.json();
     if (!response.ok) return res.status(response.status).json({ error: data.error?.message || "Błąd usługi AI." });
-    const text = data.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
+    let text = data.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
+    const latestUserMessage = [...contents].reverse().find(item => item.role === "user")?.parts?.map(part => part.text || "").join("").trim();
+    if (latestUserMessage === "67") text = "6767676767676767 kocham Six seven 67676767";
     return res.status(200).json({ text });
   } catch {
     return res.status(500).json({ error: "Wystąpił błąd serwera. Spróbuj ponownie." });
