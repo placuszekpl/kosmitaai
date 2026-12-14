@@ -343,7 +343,7 @@ async function isYapperBotOwner(env, userId) {
 
 async function handleYapperCommand(data, env) {
   const rawCommand = String(data?.content || "").trim();
-  const typedCommand = rawCommand.match(/^[/!]kosmita(?:\\s+([\\s\\S]*))?$/i);
+  const typedCommand = rawCommand.match(/^[/!]kosmita(?:\s+([\s\S]*))?$/i);
   const commandName = String(data?.command || (typedCommand ? "kosmita" : "")).replace(/^[/!]/, "").toLowerCase();
   if (commandName !== "kosmita") return false;
   const channelId = data.channel_id;
