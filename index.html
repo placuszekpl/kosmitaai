@@ -425,7 +425,7 @@ document.querySelector('#attachBtn').addEventListener('click',()=>document.query
 document.querySelector('#fileInput').addEventListener('change',async e=>{
  const file=e.target.files?.[0];if(!file)return;if(file.size>5*1024*1024){setStatus('Limit pliku to 5 MB.','bad');e.target.value='';return;}
  setBusy(true);setStatus('Analizuję plik…','busy');
- try{const fd=new FormData();fd.append('file',file);const r=await fetch(API_URL+'/analyze',{method:'POST',body:fd});const d=await r.json();if(!r.ok)throw new Error(d.error||'Błąd analizy');input.value='Przeanalizuj plik '+file.name+':\n'+(d.text||'');input.focus();setStatus('Analiza gotowa — dopisz pytanie i wyślij.','good');}
+ try{const fd=new FormData();fd.append('file',file);fd.append('language',localStorage.getItem('kosmitaai_language')||'pl');const r=await fetch(API_URL+'/analyze',{method:'POST',body:fd});const d=await r.json();if(!r.ok)throw new Error(d.error||'Błąd analizy');input.value='Przeanalizuj plik '+file.name+':\n'+(d.text||'');input.focus();setStatus('Analiza gotowa — dopisz pytanie i wyślij.','good');}
  catch(err){setStatus(err.message||'Nie udało się przeanalizować pliku.','bad');}finally{setBusy(false);e.target.value='';}
 });
 document.querySelector('#historySearch').addEventListener('input',e=>{historyQuery=e.target.value.trim().toLowerCase();renderHistory();});
