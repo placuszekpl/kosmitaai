@@ -488,17 +488,27 @@ export default {
       if (url.pathname === "/yapper/webhook" && request.method === "POST") return await yapperWebhookRoute(request, env, ctx);
       if (url.pathname === "/transcribe" && request.method === "POST") return await transcribeAudioRoute(request, env, cors);
       if (url.pathname === "/analyze" && request.method === "POST") {
-        if (!env.AI || typeof env.AI.run !== "function") return json({error:"Analiza plików nie jest dostępna."},503,cors);
-        const form=await request.formData(); const file=form.get("file");
-        if (!(file instanceof File) || !file.size) return json({error:"Nie otrzymałem pliku."},400,cors);
-        if (file.size>5*1024*1024) return json({error:"Plik przekracza limit 5 MB."},413,cors);
+        const form = await request.formData();
+        const language = ["pl", "en", "de", "es"].includes(String(form.get("language") || "")) ? String(form.get("language")) : "pl";
+        const messages = {
+          pl: { unavailable:"Analiza plików nie jest dostępna.", missing:"Nie otrzymałem pliku.", limit:"Plik przekracza limit 5 MB.", imageFail:"Nie udało się odczytać obrazu.", formats:"Obsługiwane formaty: zdjęcia, TXT, MD, CSV i JSON. PDF nie jest jeszcze obsługiwany." },
+          en: { unavailable:"File analysis is unavailable.", missing:"No file was received.", limit:"The file exceeds the 5 MB limit.", imageFail:"Could not read the image.", formats:"Supported formats: images, TXT, MD, CSV and JSON. PDF is not supported yet." },
+          de: { unavailable:"Die Dateianalyse ist nicht verfügbar.", missing:"Es wurde keine Datei empfangen.", limit:"Die Datei überschreitet das Limit von 5 MB.", imageFail:"Das Bild konnte nicht gelesen werden.", formats:"Unterstützte Formate: Bilder, TXT, MD, CSV und JSON. PDF wird noch nicht unterstützt." },
+          es: { unavailable:"El análisis de archivos no está disponible.", missing:"No se ha recibido ningún archivo.", limit:"El archivo supera el límite de 5 MB.", imageFail:"No se pudo leer la imagen.", formats:"Formatos compatibles: imágenes, TXT, MD, CSV y JSON. PDF todavía no es compatible." }
+        }[language];
+        if (!env.AI || typeof env.AI.run !== "function") return json({error:messages.unavailable},503,cors);
+        const file = form.get("file");
+        if (!(file instanceof File) || !file.size) return json({error:messages.missing},400,cors);
+        if (file.size > 5 * 1024 * 1024) return json({error:messages.limit},413,cors);
         if (file.type.startsWith("image/")) {
-          const bytes=new Uint8Array(await file.arrayBuffer());
-          const result=await env.AI.run("@cf/llava-hf/llava-1.5-7b-hf",{image:Array.from(bytes),prompt:"Opisz obraz po polsku, bez zgadywania niewidocznych szczegółów."});
-          return json({text:String(result?.description||result?.response||result?.text||"Nie udało się odczytać obrazu.").slice(0,12000)},200,cors);
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          const languageNames = { pl:"polsku", en:"English", de:"Deutsch", es:"español" };
+          const prompt = "Describe this image in " + languageNames[language] + ". Be accurate and do not guess details that are not visible.";
+          const result = await env.AI.run("@cf/llava-hf/llava-1.5-7b-hf", { image:Array.from(bytes), prompt });
+          return json({text:String(result?.description || result?.response || result?.text || messages.imageFail).slice(0,12000)},200,cors);
         }
         if (/\.(txt|md|csv|json)$/i.test(file.name)) return json({text:(await file.text()).slice(0,12000)},200,cors);
-        return json({error:"Obsługiwane formaty: zdjęcia, TXT, MD, CSV i JSON. PDF nie jest jeszcze obsługiwany."},415,cors);
+        return json({error:messages.formats},415,cors);
       }
       if (url.pathname === "/generate-image" && request.method === "POST") {
         if (!env.AI || typeof env.AI.run !== "function") return json({error:"Generator obrazów nie jest dostępny."},503,cors);
