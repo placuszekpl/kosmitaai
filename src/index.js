@@ -277,7 +277,9 @@ async function transcribeAudioRoute(request, env, cors) {
 }
 
 
-const YAPPER_LEGACY_CHANNEL_ID = "808d9e86-d281-4331-af16-6f475723c4d9";
+const YAPPER_ALLOWED_SERVER_ID = "0efbae61-ef70-4860-b934-5b9ea987ac2d";
+const YAPPER_ALLOWED_CHANNEL_ID = "808d9e86-d281-4331-af16-6f475723c4d9";
+const YAPPER_LEGACY_CHANNEL_ID = YAPPER_ALLOWED_CHANNEL_ID;
 const YAPPER_API = "https://www.yapper.website/api/bot/v1";
 
 async function verifyYapperSignature(rawBody, signature, secret) {
@@ -404,11 +406,13 @@ async function answerYapperMessage(data, env) {
     throw new Error("Brak konfiguracji KosmitaAI/Yapper lub bazy D1.");
   }
   if (!data || data.author_bot === true) return;
-  if (await handleYapperCommand(data, env)) return;
 
   const serverId = String(data.server_id || "");
   const channelId = String(data.channel_id || "");
-  if (!serverId || !channelId) return;
+  // Twarda blokada: KosmitaAI działa wyłącznie na wskazanym serwerze i kanale.
+  if (serverId !== YAPPER_ALLOWED_SERVER_ID || channelId !== YAPPER_ALLOWED_CHANNEL_ID) return;
+
+  if (await handleYapperCommand(data, env)) return;
 
   let config = await env.DB.prepare("SELECT channel_id FROM yapper_server_channels WHERE server_id=?").bind(serverId).first();
   // Zachowaj dotychczasowy kanał jako domyślny dla serwera, na którym był wcześniej skonfigurowany.
