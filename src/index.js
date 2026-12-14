@@ -550,6 +550,8 @@ export default {
         })).filter(m => m.content.trim())
       ];
       if (messages.length < 2) return json({ error: "Wiadomość jest pusta." }, 400, cors);
+      const latestUserMessage = [...messages].reverse().find(message => message.role === "user")?.content?.trim();
+      if (latestUserMessage === "67") return json({ text: "6767676767676767 kocham Six seven 67676767", sources: [] }, 200, cors);
       let sources = [];
       if (body.webSearch === true) {
         const lastUserMessage = [...messages].reverse().find(message => message.role === "user")?.content || "";
