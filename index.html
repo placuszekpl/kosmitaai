@@ -502,7 +502,8 @@ if ('serviceWorker' in navigator) window.addEventListener('load', () => navigato
     const sideNick=document.querySelector('.sidebar-bottom div');if(sideNick)sideNick.textContent=d.ownerNick;
     const sideStrong=document.querySelector('.sidebar-bottom strong');if(sideStrong)sideStrong.textContent='✦ KosmitaAI';
     const sideText=document.querySelector('.sidebar-bottom span');if(sideText)sideText.textContent=d.guestMode;
-    const stats=document.querySelector('#statsBtn');if(stats){stats.title=d.statsTitle;stats.setAttribute('aria-label',d.statsTitle);}\n    const welcomeSnap=document.querySelector('#welcome p:last-child');if(welcomeSnap)welcomeSnap.textContent=d.snap;
+    const stats=document.querySelector('#statsBtn');if(stats){stats.title=d.statsTitle;stats.setAttribute('aria-label',d.statsTitle);}
+    const welcomeSnap=document.querySelector('#welcome p:last-child');if(welcomeSnap)welcomeSnap.textContent=d.snap;
     document.querySelectorAll('.disclaimer')[0].textContent=d.disclaimer;
     document.querySelectorAll('.disclaimer a')[0].textContent=d.privacy;
     const h=document.querySelector('#welcome h1');if(h)h.textContent=d.welcome;
