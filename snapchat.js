@@ -25,6 +25,7 @@
     try{if(token)await fetch(API_URL+'/auth/logout',{method:'POST',headers:{'Authorization':'Bearer '+token}})}catch(_){}
     localStorage.removeItem(TOKEN_KEY);localStorage.removeItem(USER_KEY);render();byId('snapStatus').textContent=tr('Wylogowano z KosmitaAI.');window.dispatchEvent(new Event('kosmita-auth-changed'));
   });
+  window.addEventListener('kosmita-language-changed',localizeSnapchat);
   render();window.dispatchEvent(new Event('kosmita-auth-changed'));
   window.kosmitaShareAnswer=async function(text){const value=String(text||'').trim();if(!value)return;try{if(navigator.share)await navigator.share({title:tr('Odpowiedź z KosmitaAI'),text:value});else if(navigator.clipboard)await navigator.clipboard.writeText(value);else window.prompt('Skopiuj odpowiedź:',value)}catch(e){if(e?.name!=='AbortError')byId('snapStatus').textContent=tr('Nie udało się udostępnić odpowiedzi.')}};
 })();
