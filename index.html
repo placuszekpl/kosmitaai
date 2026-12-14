@@ -355,6 +355,18 @@ function restoreLocal() {
 }
 function setBusy(value) { busy = value; send.disabled = value; input.disabled = value; }
 
+function speakAnswer(text) {
+  if (!voiceReplyEnabled || !('speechSynthesis' in window) || !text) return;
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = 'pl-PL';
+  utterance.rate = 1;
+  utterance.pitch = 1;
+  utterance.onend = () => setStatus('Odpowiedź odczytana.', 'good');
+  utterance.onerror = () => setStatus('Nie udało się odczytać odpowiedzi.', 'bad');
+  window.speechSynthesis.speak(utterance);
+}
+
 async function sendMessage(event) {
   event?.preventDefault();
   const text = input.value.trim();
