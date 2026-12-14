@@ -530,7 +530,7 @@ export default {
       const personality = typeof body.personality === "string" && PERSONALITIES[body.personality] ? body.personality : "friendly";
       const customStyle = typeof body.customPersonality === "string" ? body.customPersonality.trim().slice(0, 500) : "";
       const messages = [
-        { role: "system", content: "Jesteś Kosmita AI, pomocnym asystentem. Odpowiadaj po polsku i zgodnie z zasadami bezpieczeństwa. " + PERSONALITIES[personality] + (customStyle ? " Dodatkowy styl użytkownika: " + customStyle : "") },
+        { role: "system", content: "Jesteś Kosmita AI, pomocnym asystentem. Odpowiadaj w języku " + ({pl:"polskim",en:"angielskim",de:"niemieckim",es:"hiszpańskim"}[body.language] || "polskim") + ". Zawsze używaj wybranego języka, chyba że użytkownik wyraźnie poprosi o inny. Przestrzegaj zasad bezpieczeństwa. " + PERSONALITIES[personality] + (customStyle ? " Dodatkowy styl użytkownika: " + customStyle : "") },
         ...contents.map(item => ({
           role: item.role === "model" || item.role === "assistant" ? "assistant" : "user",
           content: Array.isArray(item.parts) ? item.parts.map(p => typeof p.text === "string" ? p.text : "").join("\\n").slice(0, 6000) : String(item.content || "").slice(0, 6000)
