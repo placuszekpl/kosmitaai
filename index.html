@@ -479,7 +479,7 @@ if ('serviceWorker' in navigator) window.addEventListener('load', () => navigato
     Object.keys(dictionaries.pl).forEach(key => { reverse[dictionaries.pl[key]] = dictionaries[code][key] || dictionaries.pl[key]; });
   });
   function lang(){return select?.value || localStorage.getItem(KEY) || 'pl';}
-  function tr(value){const d=dictionaries[lang()]||dictionaries.pl; if(d[value] || reverse[value]) return d[value] || reverse[value]; const prefixes=['Błąd synchronizacji: ','Błąd serwera: ','Nie udało się trwale usunąć rozmowy (','Nie udało się pobrać historii (','Nie udało się zapisać historii (']; for(const prefix of prefixes){if(String(value).startsWith(prefix)){const translated=reverse[prefix]||d.syncErrorPrefix||prefix;return translated+String(value).slice(prefix.length);}} return value;}
+  function tr(value){const d=dictionaries[lang()]||dictionaries.pl; if(d[value] || reverse[value]) return d[value] || reverse[value]; const prefixes=[['Błąd synchronizacji: ',d.syncErrorPrefix],['Błąd serwera: ',d.serverErrorPrefix],['Nie udało się trwale usunąć rozmowy',d.deleteCloudError],['Nie udało się pobrać historii',d.getHistoryError],['Nie udało się zapisać historii',d.uploadHistoryError]]; for(const [prefix,translated] of prefixes){if(String(value).startsWith(prefix))return (translated||prefix)+String(value).slice(prefix.length);} return value;}
   window.kosmitaTranslateText = tr;
   window.kosmitaLanguage = lang();
   function applyLanguage(code) {
