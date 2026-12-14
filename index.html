@@ -506,6 +506,8 @@ if ('serviceWorker' in navigator) window.addEventListener('load', () => navigato
     const voice=document.querySelector('#voiceReplyToggle');
     if(voice){voice.textContent=localStorage.getItem('kosmitaai_voice_replies')==='true'?d.voiceOn:d.voiceOff;voice.title=localStorage.getItem('kosmitaai_voice_replies')==='true'?d.voiceOnTitle:d.voiceOffTitle;}
     window.kosmitaLanguage=code;
+    const status=document.querySelector('#status');if(status)status.textContent='● '+tr('Gotowy do rozmowy');
+    window.dispatchEvent(new Event('kosmita-language-changed'));
     if(typeof window.kosmitaRefreshExternalTranslations==='function')window.kosmitaRefreshExternalTranslations();
     if(typeof window.kosmitaRenderHistoryTranslations==='function')window.kosmitaRenderHistoryTranslations();
   }
