@@ -3,7 +3,8 @@
   const API_URL = 'https://kosmitaai.mazurkazimierz17.workers.dev';
   const TOKEN_KEY = 'kosmitaai_auth_token_v1';
   const USER_KEY = 'kosmitaai_auth_user_v1';
-  const tr = value => window.kosmitaTranslateText ? window.kosmitaTranslateText(value) : value;\n  const style = document.createElement('style');
+  const tr = value => window.kosmitaTranslateText ? window.kosmitaTranslateText(value) : value;
+  const style = document.createElement('style');
   style.textContent = '.google-overlay{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(5,4,10,.78);backdrop-filter:blur(8px)}.google-overlay.open{display:flex}.google-dialog{width:min(440px,100%);padding:25px;background:#191723;border:1px solid #443653;border-radius:20px;color:#f4f0fa}.google-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}.google-head h2{margin:0;font-size:19px}.google-close{width:34px;height:34px;border:0;border-radius:9px;background:#282333;color:#ddd5e8;font-size:20px;cursor:pointer}.google-card{display:flex;align-items:center;gap:12px;padding:14px;background:#211d2b;border:1px solid #352b43;border-radius:13px}.google-g{width:44px;height:44px;display:grid;place-items:center;background:#fff;border-radius:12px;color:#4285f4;font-size:30px;font-weight:800}.google-muted{color:#aaa1b7;font-size:12px;line-height:1.55}.google-status{color:#c5a5ff;font-size:12px;line-height:1.5;margin-top:12px}.google-profile{display:flex;align-items:center;gap:12px;padding:14px;background:#211d2b;border-radius:13px}.google-profile img{width:46px;height:46px;border-radius:50%;object-fit:cover}.google-profile strong,.google-profile small{display:block}.google-profile small{color:#aaa1b7;margin-top:4px}.google-logout{margin-left:auto;border:1px solid #75414b;background:#392229;color:#ffc2c9;border-radius:9px;padding:9px 11px;cursor:pointer}';
   document.head.append(style);
   const historyNav = document.getElementById('historyNav');
@@ -15,11 +16,13 @@
   const overlay = document.createElement('div');
   overlay.className = 'google-overlay'; overlay.id = 'googleOverlay';
   overlay.innerHTML = '<section class="google-dialog" role="dialog" aria-modal="true"><header class="google-head"><h2>Konto Google</h2><button class="google-close" id="googleClose" type="button">×</button></header><div class="google-card"><div class="google-g">G</div><div><strong>Logowanie przez Google</strong><div class="google-muted">Połącz konto Google, aby synchronizować historię rozmów.</div></div></div><div id="googleLoginArea" style="margin-top:18px"><p class="google-muted">Możesz korzystać z KosmitaAI bez logowania. Połączenie konta jest opcjonalne.</p><div id="googleButton"></div></div><div class="google-profile" id="googleProfile" hidden style="margin-top:14px"><img id="googleAvatar" alt=""><div style="min-width:0"><strong id="googleName"></strong><small>Konto Google połączone</small></div><button class="google-logout" id="googleLogout" type="button">Wyloguj</button></div><p class="google-status" id="googleStatus" role="status"></p></section>';
-  document.body.append(overlay);\n  function localizeGoogle() {\n    $('googleNav').textContent=tr('G  Konto Google');\n    overlay.querySelector('h2').textContent=tr('Konto Google');\n    overlay.querySelector('.google-card strong').textContent=tr('Logowanie przez Google');\n    overlay.querySelector('.google-muted').textContent=tr('Połącz konto Google, aby synchronizować historię rozmów.');\n    overlay.querySelector('#googleLoginArea p').textContent=tr('Możesz korzystać z KosmitaAI bez logowania. Połączenie konta jest opcjonalne.');\n    overlay.querySelector('#googleProfile small').textContent=tr('Konto Google połączone');\n    $('googleLogout').textContent=tr('Wyloguj');\n  }
+  document.body.append(overlay);
+  function localizeGoogle() {\n    $('googleNav').textContent=tr('G  Konto Google');\n    overlay.querySelector('h2').textContent=tr('Konto Google');\n    overlay.querySelector('.google-card strong').textContent=tr('Logowanie przez Google');\n    overlay.querySelector('.google-muted').textContent=tr('Połącz konto Google, aby synchronizować historię rozmów.');\n    overlay.querySelector('#googleLoginArea p').textContent=tr('Możesz korzystać z KosmitaAI bez logowania. Połączenie konta jest opcjonalne.');\n    overlay.querySelector('#googleProfile small').textContent=tr('Konto Google połączone');\n    $('googleLogout').textContent=tr('Wyloguj');\n  }
   const $ = id => document.getElementById(id);
   function profile() { try { return JSON.parse(localStorage.getItem(USER_KEY) || 'null'); } catch (_) { return null; } }
   function render() {
-    localizeGoogle();\n    const p = profile();
+    localizeGoogle();
+    const p = profile();
     const isGoogle = p && (p.provider === 'google' || String(p.id || '').startsWith('google:'));
     $('googleProfile').hidden = !isGoogle;
     $('googleLoginArea').hidden = !!isGoogle;
