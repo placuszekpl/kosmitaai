@@ -354,7 +354,9 @@ async function handleYapperCommand(data, env) {
     return true;
   }
 
-  const args = String(data.args ?? typedCommand?.[1] ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+  const eventArgs = Array.isArray(data.args) ? data.args.join(" ") : String(data.args || "").trim();
+  const contentArgs = String(typedCommand?.[1] || "").trim();
+  const args = (eventArgs || contentArgs).toLowerCase().replace(/\s+/g, " ");
   if (args === "set channel" || args === "set-channel") {
     const channelList = await yapperApi(
       env,
