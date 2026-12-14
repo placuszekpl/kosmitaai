@@ -342,7 +342,10 @@ async function isYapperBotOwner(env, userId) {
 }
 
 async function handleYapperCommand(data, env) {
-  if (String(data?.command || "").replace(/^[/!]/, "").toLowerCase() !== "kosmita") return false;
+  const rawCommand = String(data?.content || "").trim();
+  const typedCommand = rawCommand.match(/^[/!]kosmita(?:\\s+([\\s\\S]*))?$/i);
+  const commandName = String(data?.command || (typedCommand ? "kosmita" : "")).replace(/^[/!]/, "").toLowerCase();
+  if (commandName !== "kosmita") return false;
   const channelId = data.channel_id;
   const serverId = data.server_id;
   if (!channelId || !serverId) return true;
@@ -351,7 +354,7 @@ async function handleYapperCommand(data, env) {
     return true;
   }
 
-  const args = String(data.args || "").trim().toLowerCase().replace(/\s+/g, " ");
+  const args = String(data.args ?? typedCommand?.[1] ?? "").trim().toLowerCase().replace(/\s+/g, " ");
   if (args === "set channel" || args === "set-channel") {
     const channel = await yapperApi(env, "GET", "/channels/" + encodeURIComponent(channelId));
     if (String(channel?.server_id || "") !== String(serverId) || !["text", "text_channel"].includes(String(channel?.kind || channel?.type || "text"))) {
