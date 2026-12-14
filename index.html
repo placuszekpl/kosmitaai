@@ -431,7 +431,7 @@ document.querySelector('#fileInput').addEventListener('change',async e=>{
 document.querySelector('#historySearch').addEventListener('input',e=>{historyQuery=e.target.value.trim().toLowerCase();renderHistory();});
 document.querySelector('#statsBtn').addEventListener('click',()=>{
  const count=conversations.length, messages=conversations.reduce((n,c)=>n+(c.contents||[]).length,0), sent=conversations.reduce((n,c)=>n+(c.contents||[]).filter(m=>m.role==='user').length,0);
- alert('📊 STATYSTYKI KOSMITAAI\\nRozmowy: '+count+'\\nWiadomości: '+messages+'\\nWysłane: '+sent);
+ const t=window.kosmitaTranslateText||((x)=>x); alert(t('📊 STATYSTYKI KOSMITAAI')+'\\n'+t('Rozmowy')+': '+count+'\\n'+t('Wiadomości')+': '+messages+'\\n'+t('Wysłane')+': '+sent);
 });
 document.querySelector('#newChat').addEventListener('click', newChat);
 document.querySelector('#assistantNav').addEventListener('click', () => { if (!busy) { renderConversation(); sidebar.classList.remove('open'); } });
