@@ -431,7 +431,7 @@ document.querySelector('#fileInput').addEventListener('change',async e=>{
 document.querySelector('#historySearch').addEventListener('input',e=>{historyQuery=e.target.value.trim().toLowerCase();renderHistory();});
 document.querySelector('#statsBtn').addEventListener('click',()=>{
  const count=conversations.length, messages=conversations.reduce((n,c)=>n+(c.contents||[]).length,0), sent=conversations.reduce((n,c)=>n+(c.contents||[]).filter(m=>m.role==='user').length,0);
- const t=window.kosmitaTranslateText||((x)=>x); alert(t('📊 STATYSTYKI KOSMITAAI')+'\\n'+t('Rozmowy')+': '+count+'\\n'+t('Wiadomości')+': '+messages+'\\n'+t('Wysłane')+': '+sent);
+ const t=window.kosmitaTranslateText||((x)=>x); alert(t('📊 STATYSTYKI KOSMITAAI')+'\n'+t('Rozmowy')+': '+count+'\n'+t('Wiadomości')+': '+messages+'\n'+t('Wysłane')+': '+sent);
 });
 document.querySelector('#newChat').addEventListener('click', newChat);
 document.querySelector('#assistantNav').addEventListener('click', () => { if (!busy) { renderConversation(); sidebar.classList.remove('open'); } });
@@ -514,7 +514,8 @@ if ('serviceWorker' in navigator) window.addEventListener('load', () => navigato
     const status=document.querySelector('#status');if(status)status.textContent='● '+tr('Gotowy do rozmowy');
     updateVoiceReplyToggle();
     renderHistory();
-    if(!busy)renderConversation();\n    window.dispatchEvent(new Event('kosmita-language-changed'));
+    if(!busy)renderConversation();
+    window.dispatchEvent(new Event('kosmita-language-changed'));
     if(typeof window.kosmitaRefreshExternalTranslations==='function')window.kosmitaRefreshExternalTranslations();
     if(typeof window.kosmitaRenderHistoryTranslations==='function')window.kosmitaRenderHistoryTranslations();
   }
