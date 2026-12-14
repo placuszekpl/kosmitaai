@@ -101,6 +101,12 @@ body{min-height:0}
   <header class="topbar">
     <button class="icon-btn mobile-menu" id="menuBtn" aria-label="Otwórz menu">☰</button>
     <div class="top-title">Asystent AI</div>
+    <select id="languageSelect" class="feature-select" aria-label="Language" title="Language">
+      <option value="pl">🇵🇱 Polski</option>
+      <option value="en">🇬🇧 English</option>
+      <option value="de">🇩🇪 Deutsch</option>
+      <option value="es">🇪🇸 Español</option>
+    </select>
     <button class="voice-reply-toggle" id="voiceReplyToggle" type="button" aria-pressed="false">🔇 Głos: wyłączony</button>
     <button class="voice-reply-toggle" id="statsBtn" type="button">📊</button>
     <div class="status" id="status">● Gotowy do rozmowy</div>
@@ -359,7 +365,7 @@ function speakAnswer(text) {
   if (!voiceReplyEnabled || !('speechSynthesis' in window) || !text) return;
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = 'pl-PL';
+  utterance.lang = ({pl:'pl-PL',en:'en-US',de:'de-DE',es:'es-ES'})[localStorage.getItem('kosmitaai_language') || 'pl'] || 'pl-PL';
   utterance.rate = 1;
   utterance.pitch = 1;
   utterance.onend = () => setStatus('Odpowiedź odczytana.', 'good');
@@ -395,7 +401,7 @@ async function sendMessage(event) {
     const response = await fetch(API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', },
-      body: JSON.stringify({ contents: c.contents })
+      body: JSON.stringify({ contents: c.contents, language: localStorage.getItem('kosmitaai_language') || 'pl' })
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'Błąd serwera (' + response.status + ')');
@@ -449,5 +455,40 @@ if ('serviceWorker' in navigator) window.addEventListener('load', () => navigato
 </script>
 <script src="/snapchat.js" defer></script>
 <script src="/google.js" defer></script>
+<script>
+(function () {
+  const select = document.querySelector('#languageSelect');
+  if (!select) return;
+  const KEY = 'kosmitaai_language';
+  const dictionaries = {
+    pl: {title:'Asystent AI',newChat:'＋  Nowa rozmowa',menu:'MENU',assistant:'◈  Asystent AI',history:'◷  Historia rozmów',recent:'OSTATNIE ROZMOWY',search:'🔎 Szukaj w historii...',welcome:'Cześć! Jestem KosmitaAI',welcomeText:'Twój osobisty asystent. W czym mogę Ci pomóc?',placeholder:'Napisz wiadomość...',voiceOn:'🔊 Głos: włączony',voiceOff:'🔇 Głos: wyłączony',disclaimer:'KosmitaAI może popełniać błędy. Sprawdzaj ważne informacje.'},
+    en: {title:'AI Assistant',newChat:'＋  New chat',menu:'MENU',assistant:'◈  AI Assistant',history:'◷  Chat history',recent:'RECENT CHATS',search:'🔎 Search history...',welcome:'Hi! I’m KosmitaAI',welcomeText:'Your personal assistant. How can I help you?',placeholder:'Type a message...',voiceOn:'🔊 Voice: on',voiceOff:'🔇 Voice: off',disclaimer:'KosmitaAI can make mistakes. Check important information.'},
+    de: {title:'KI-Assistent',newChat:'＋  Neuer Chat',menu:'MENÜ',assistant:'◈  KI-Assistent',history:'◷  Chatverlauf',recent:'LETZTE CHATS',search:'🔎 Verlauf durchsuchen...',welcome:'Hallo! Ich bin KosmitaAI',welcomeText:'Dein persönlicher Assistent. Wie kann ich dir helfen?',placeholder:'Nachricht schreiben...',voiceOn:'🔊 Stimme: an',voiceOff:'🔇 Stimme: aus',disclaimer:'KosmitaAI kann Fehler machen. Prüfe wichtige Informationen.'},
+    es: {title:'Asistente de IA',newChat:'＋  Nuevo chat',menu:'MENÚ',assistant:'◈  Asistente de IA',history:'◷  Historial de chats',recent:'CHATS RECIENTES',search:'🔎 Buscar en el historial...',welcome:'¡Hola! Soy KosmitaAI',welcomeText:'Tu asistente personal. ¿Cómo puedo ayudarte?',placeholder:'Escribe un mensaje...',voiceOn:'🔊 Voz: activada',voiceOff:'🔇 Voz: desactivada',disclaimer:'KosmitaAI puede cometer errores. Comprueba la información importante.'}
+  };
+  function applyLanguage(code) {
+    const d = dictionaries[code] || dictionaries.pl;
+    document.documentElement.lang = code;
+    document.querySelector('.top-title').textContent = d.title;
+    document.querySelector('#newChat').textContent = d.newChat;
+    document.querySelector('.section-label').textContent = d.menu;
+    document.querySelector('#assistantNav').textContent = d.assistant;
+    document.querySelector('#historyNav').textContent = d.history;
+    document.querySelectorAll('.section-label')[1].textContent = d.recent;
+    document.querySelector('#historySearch').placeholder = d.search;
+    document.querySelector('#input').placeholder = d.placeholder;
+    document.querySelector('#input').setAttribute('aria-label', d.placeholder);
+    document.querySelectorAll('.disclaimer')[0].textContent = d.disclaimer;
+    const h = document.querySelector('#welcome h1'); if (h) h.textContent = d.welcome;
+    const p = document.querySelector('#welcome p'); if (p) p.textContent = d.welcomeText;
+    const voice = document.querySelector('#voiceReplyToggle');
+    if (voice) voice.textContent = localStorage.getItem('kosmitaai_voice_replies') === 'true' ? d.voiceOn : d.voiceOff;
+    window.kosmitaLanguage = code;
+  }
+  select.value = localStorage.getItem(KEY) || 'pl';
+  applyLanguage(select.value);
+  select.addEventListener('change', () => { localStorage.setItem(KEY, select.value); applyLanguage(select.value); });
+})();
+</script>
 </body>
 </html>
