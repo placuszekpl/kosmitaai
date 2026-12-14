@@ -17,7 +17,16 @@
   overlay.className = 'google-overlay'; overlay.id = 'googleOverlay';
   overlay.innerHTML = '<section class="google-dialog" role="dialog" aria-modal="true"><header class="google-head"><h2>Konto Google</h2><button class="google-close" id="googleClose" type="button">×</button></header><div class="google-card"><div class="google-g">G</div><div><strong>Logowanie przez Google</strong><div class="google-muted">Połącz konto Google, aby synchronizować historię rozmów.</div></div></div><div id="googleLoginArea" style="margin-top:18px"><p class="google-muted">Możesz korzystać z KosmitaAI bez logowania. Połączenie konta jest opcjonalne.</p><div id="googleButton"></div></div><div class="google-profile" id="googleProfile" hidden style="margin-top:14px"><img id="googleAvatar" alt=""><div style="min-width:0"><strong id="googleName"></strong><small>Konto Google połączone</small></div><button class="google-logout" id="googleLogout" type="button">Wyloguj</button></div><p class="google-status" id="googleStatus" role="status"></p></section>';
   document.body.append(overlay);
-  function localizeGoogle() {\n    $('googleNav').textContent=tr('G  Konto Google');\n    overlay.querySelector('h2').textContent=tr('Konto Google');\n    overlay.querySelector('.google-card strong').textContent=tr('Logowanie przez Google');\n    overlay.querySelector('.google-muted').textContent=tr('Połącz konto Google, aby synchronizować historię rozmów.');\n    overlay.querySelector('#googleLoginArea p').textContent=tr('Możesz korzystać z KosmitaAI bez logowania. Połączenie konta jest opcjonalne.');\n    overlay.querySelector('#googleProfile small').textContent=tr('Konto Google połączone');\n    overlay.querySelector('#googleAvatar').alt=tr('Bitmoji');\n    $('googleLogout').textContent=tr('Wyloguj');\n  }
+  function localizeGoogle() {
+    $('googleNav').textContent=tr('G  Konto Google');
+    overlay.querySelector('h2').textContent=tr('Konto Google');
+    overlay.querySelector('.google-card strong').textContent=tr('Logowanie przez Google');
+    overlay.querySelector('.google-muted').textContent=tr('Połącz konto Google, aby synchronizować historię rozmów.');
+    overlay.querySelector('#googleLoginArea p').textContent=tr('Możesz korzystać z KosmitaAI bez logowania. Połączenie konta jest opcjonalne.');
+    overlay.querySelector('#googleProfile small').textContent=tr('Konto Google połączone');
+    overlay.querySelector('#googleAvatar').alt=tr('Bitmoji');
+    $('googleLogout').textContent=tr('Wyloguj');
+  }
   const $ = id => document.getElementById(id);
   function profile() { try { return JSON.parse(localStorage.getItem(USER_KEY) || 'null'); } catch (_) { return null; } }
   function render() {
