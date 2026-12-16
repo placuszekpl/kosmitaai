@@ -490,9 +490,15 @@ if ('serviceWorker' in navigator) window.addEventListener('load', () => navigato
     if (!EXTRA_LANGUAGES.includes(code) || dictionaries[code]._translated || dictionaries[code]._translationAttempted) return;
     if (translationJobs[code]) return translationJobs[code];
     translationJobs[code] = (async () => {
-      const cacheKey = "kosmitaai_ui_translation_v4_" + code;
+      const cacheKey = "kosmitaai_ui_translation_v5_" + code;
       let saved = {};
-      try { saved = JSON.parse(localStorage.getItem(cacheKey) || "{}"); } catch (_) {}
+      // Zachowaj wcześniejsze tłumaczenia zamiast pobierać je ponownie po aktualizacji.
+      for (const version of ["v5", "v4", "v3"]) {
+        try {
+          const previous = JSON.parse(localStorage.getItem("kosmitaai_ui_translation_" + version + "_" + code) || "{}");
+          if (previous && typeof previous === "object") Object.assign(saved, previous);
+        } catch (_) {}
+      }
       const source = dictionaries.pl;
       const keys = Object.keys(source).filter(key => typeof source[key] === "string" && source[key] && !saved[key]);
       let failed = false;
