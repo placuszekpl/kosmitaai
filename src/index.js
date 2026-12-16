@@ -489,7 +489,7 @@ export default {
       if (url.pathname === "/transcribe" && request.method === "POST") return await transcribeAudioRoute(request, env, cors);
       if (url.pathname === "/analyze" && request.method === "POST") {
         const form = await request.formData();
-        const language = ["pl", "en", "de", "es"].includes(String(form.get("language") || "")) ? String(form.get("language")) : "pl";
+        const language = ["pl", "en", "de", "es", "fr", "ru", "uk", "it", "pt", "nl", "tr", "zh", "ja", "ko", "ar", "cs", "sk", "sv", "no", "hi"].includes(String(form.get("language") || "")) ? String(form.get("language")) : "pl";
         const messages = {
           pl: { unavailable:"Analiza plików nie jest dostępna.", missing:"Nie otrzymałem pliku.", limit:"Plik przekracza limit 5 MB.", imageFail:"Nie udało się odczytać obrazu.", formats:"Obsługiwane formaty: zdjęcia, TXT, MD, CSV i JSON. PDF nie jest jeszcze obsługiwany." },
           en: { unavailable:"File analysis is unavailable.", missing:"No file was received.", limit:"The file exceeds the 5 MB limit.", imageFail:"Could not read the image.", formats:"Supported formats: images, TXT, MD, CSV and JSON. PDF is not supported yet." },
@@ -502,7 +502,7 @@ export default {
         if (file.size > 5 * 1024 * 1024) return json({error:messages.limit},413,cors);
         if (file.type.startsWith("image/")) {
           const bytes = new Uint8Array(await file.arrayBuffer());
-          const languageNames = { pl:"polsku", en:"English", de:"Deutsch", es:"español" };
+          const languageNames = { pl:"polsku", en:"English", de:"Deutsch", es:"español", fr:"français", ru:"русском", uk:"українською", it:"italiano", pt:"português", nl:"Nederlands", tr:"Türkçe", zh:"中文", ja:"日本語", ko:"한국어", ar:"العربية", cs:"čeština", sk:"slovenčina", sv:"svenska", no:"norsk", hi:"हिन्दी" };
           const prompt = "Describe this image in " + languageNames[language] + ". Be accurate and do not guess details that are not visible.";
           const result = await env.AI.run("@cf/llava-hf/llava-1.5-7b-hf", { image:Array.from(bytes), prompt });
           return json({text:String(result?.description || result?.response || result?.text || messages.imageFail).slice(0,12000)},200,cors);
@@ -539,7 +539,7 @@ export default {
       if (!env.AI || typeof env.AI.run !== "function") return json({ error: "Brak bindingu Workers AI (AI)." }, 503, cors);
       const personality = typeof body.personality === "string" && PERSONALITIES[body.personality] ? body.personality : "friendly";
       const customStyle = typeof body.customPersonality === "string" ? body.customPersonality.trim().slice(0, 500) : "";
-      const languageNames = { pl: "polskim", en: "angielskim", de: "niemieckim", es: "hiszpańskim" };
+      const languageNames = { pl:"polskim", en:"angielskim", de:"niemieckim", es:"hiszpańskim", fr:"francuskim", ru:"rosyjskim", uk:"ukraińskim", it:"włoskim", pt:"portugalskim", nl:"niderlandzkim", tr:"tureckim", zh:"chińskim", ja:"japońskim", ko:"koreańskim", ar:"arabskim", cs:"czeskim", sk:"słowackim", sv:"szwedzkim", no:"norweskim", hi:"hindi" };
       const selectedLanguage = typeof body.language === "string" && Object.prototype.hasOwnProperty.call(languageNames, body.language) ? body.language : "pl";
       const languageInstruction = "KRYTYCZNA INSTRUKCJA JĘZYKOWA: całą odpowiedź dla użytkownika napisz wyłącznie po " + languageNames[selectedLanguage] + ". Dotyczy to pierwszego zdania, wyjaśnień, list, nagłówków, przykładów i pytań. Nie dopasowuj języka do języka wiadomości użytkownika ani wcześniejszej historii — obowiązuje język wybrany w ustawieniach KosmitaAI. Zmień język tylko wtedy, gdy użytkownik wyraźnie poprosi o odpowiedź w innym języku. Nazwy własne, adresy URL i fragmenty kodu pozostaw bez zmian. Jeśli cytujesz tekst w innym języku, wyjaśnij go po " + languageNames[selectedLanguage] + ".";
       const messages = [
