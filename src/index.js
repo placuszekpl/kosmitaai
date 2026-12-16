@@ -489,16 +489,16 @@ export default {
       if (url.pathname === "/translate-ui" && request.method === "POST") {
         const body = await request.json().catch(() => ({}));
         const language = ["ru"].includes(String(body.language || "")) ? String(body.language) : "";
-        const entries = Array.isArray(body.entries) ? body.entries.slice(0, 20) : [];
+        const entries = Array.isArray(body.entries) ? body.entries.slice(0, 120) : [];
         if (!language || !entries.length) return json({ error: "Nieprawidłowe żądanie tłumaczenia." }, 400, cors);
         const translations = {};
-        // Mniejsze partie ograniczają ryzyko limitowania zapytań przez usługę tłumaczeń.
-        for (let i = 0; i < entries.length; i += 3) {
-          await Promise.all(entries.slice(i, i + 3).map(async entry => {
+        // Ograniczona współbieżność przyspiesza tłumaczenie bez zalewania usługi żądaniami.
+        for (let i = 0; i < entries.length; i += 10) {
+          await Promise.all(entries.slice(i, i + 10).map(async entry => {
             const key = typeof entry?.key === "string" ? entry.key.slice(0, 100) : "";
             const sourceText = typeof entry?.text === "string" ? entry.text.slice(0, 500) : "";
             if (!key || !sourceText) return;
-            for (let attempt = 0; attempt < 3; attempt++) {
+            for (let attempt = 0; attempt < 2; attempt++) {
               try {
                 const translateUrl = new URL("https://translate.googleapis.com/translate_a/single");
                 translateUrl.searchParams.set("client", "gtx");
