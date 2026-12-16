@@ -492,13 +492,13 @@ export default {
         const entries = Array.isArray(body.entries) ? body.entries.slice(0, 120) : [];
         if (!language || !entries.length) return json({ error: "Nieprawidłowe żądanie tłumaczenia." }, 400, cors);
         const translations = {};
-        // Ograniczona współbieżność przyspiesza tłumaczenie bez zalewania usługi żądaniami.
-        for (let i = 0; i < entries.length; i += 10) {
-          await Promise.all(entries.slice(i, i + 10).map(async entry => {
+        // Większe partie skracają czas oczekiwania na pełny słownik.
+        for (let i = 0; i < entries.length; i += 30) {
+          await Promise.all(entries.slice(i, i + 30).map(async entry => {
             const key = typeof entry?.key === "string" ? entry.key.slice(0, 100) : "";
             const sourceText = typeof entry?.text === "string" ? entry.text.slice(0, 500) : "";
             if (!key || !sourceText) return;
-            for (let attempt = 0; attempt < 2; attempt++) {
+            for (let attempt = 0; attempt < 1; attempt++) {
               try {
                 const translateUrl = new URL("https://translate.googleapis.com/translate_a/single");
                 translateUrl.searchParams.set("client", "gtx");
