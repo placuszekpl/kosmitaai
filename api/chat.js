@@ -7,7 +7,7 @@ export default async function handler(req, res) {
     if (!Array.isArray(contents) || contents.length === 0) return res.status(400).json({ error: "Brak wiadomości." });
 
     const language = String(req.body?.language || "pl").toLowerCase();
-    const languageNames = { pl: "polskim", en: "angielskim", de: "niemieckim", es: "hiszpańskim" };
+    const languageNames = { pl:"polskim", en:"angielskim", de:"niemieckim", es:"hiszpańskim", fr:"francuskim", ru:"rosyjskim", uk:"ukraińskim", it:"włoskim", pt:"portugalskim", nl:"niderlandzkim", tr:"tureckim", zh:"chińskim", ja:"japońskim", ko:"koreańskim", ar:"arabskim", cs:"czeskim", sk:"słowackim", sv:"szwedzkim", no:"norweskim", hi:"hindi" };
     const responseLanguage = languageNames[language] || "polskim";
     const systemInstruction = `Jesteś KosmitaAI — przyjaznym, bystrym asystentem, który bardzo dobrze rozumie internetową kulturę, memy, brainrot, slang, trendy i żarty z TikToka, YouTube Shorts, Instagrama, Discorda, gier i innych społeczności.
 
