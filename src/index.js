@@ -492,26 +492,34 @@ export default {
         const entries = Array.isArray(body.entries) ? body.entries.slice(0, 20) : [];
         if (!language || !entries.length) return json({ error: "Nieprawidłowe żądanie tłumaczenia." }, 400, cors);
         const translations = {};
-        await Promise.all(entries.map(async entry => {
-          const key = typeof entry?.key === "string" ? entry.key.slice(0, 100) : "";
-          const sourceText = typeof entry?.text === "string" ? entry.text.slice(0, 500) : "";
-          if (!key || !sourceText) return;
-          try {
-            const translateUrl = new URL("https://translate.googleapis.com/translate_a/single");
-            translateUrl.searchParams.set("client", "gtx");
-            translateUrl.searchParams.set("sl", "pl");
-            translateUrl.searchParams.set("tl", language);
-            translateUrl.searchParams.set("dt", "t");
-            translateUrl.searchParams.set("q", sourceText);
-            const translatedResponse = await fetch(translateUrl.toString());
-            if (!translatedResponse.ok) return;
-            const translatedData = await translatedResponse.json();
-            const translatedText = Array.isArray(translatedData?.[0])
-              ? translatedData[0].map(part => part?.[0] || "").join("")
-              : "";
-            if (translatedText) translations[key] = translatedText;
-          } catch (_) {}
-        }));
+        // Mniejsze partie ograniczają ryzyko limitowania zapytań przez usługę tłumaczeń.
+        for (let i = 0; i < entries.length; i += 3) {
+          await Promise.all(entries.slice(i, i + 3).map(async entry => {
+            const key = typeof entry?.key === "string" ? entry.key.slice(0, 100) : "";
+            const sourceText = typeof entry?.text === "string" ? entry.text.slice(0, 500) : "";
+            if (!key || !sourceText) return;
+            for (let attempt = 0; attempt < 3; attempt++) {
+              try {
+                const translateUrl = new URL("https://translate.googleapis.com/translate_a/single");
+                translateUrl.searchParams.set("client", "gtx");
+                translateUrl.searchParams.set("sl", "pl");
+                translateUrl.searchParams.set("tl", language);
+                translateUrl.searchParams.set("dt", "t");
+                translateUrl.searchParams.set("q", sourceText);
+                const translatedResponse = await fetch(translateUrl.toString());
+                if (!translatedResponse.ok) continue;
+                const translatedData = await translatedResponse.json();
+                const translatedText = Array.isArray(translatedData?.[0])
+                  ? translatedData[0].map(part => part?.[0] || "").join("")
+                  : "";
+                if (translatedText) {
+                  translations[key] = translatedText;
+                  break;
+                }
+              } catch (_) {}
+            }
+          }));
+        }
         return json({ translations }, 200, cors);
       }
       if (url.pathname === "/transcribe" && request.method === "POST") return await transcribeAudioRoute(request, env, cors);
