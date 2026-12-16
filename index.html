@@ -503,10 +503,10 @@ if ('serviceWorker' in navigator) window.addEventListener('load', () => navigato
   Object.keys(dictionaries).forEach(rebuildReverse);
   const translationJobs = {};
   async function ensureLanguageDictionary(code) {
-    if (!EXTRA_LANGUAGES.includes(code) || dictionaries[code]._translated) return;
+    if (!EXTRA_LANGUAGES.includes(code) || dictionaries[code]._translated || dictionaries[code]._translationAttempted) return;
     if (translationJobs[code]) return translationJobs[code];
     translationJobs[code] = (async () => {
-      const cacheKey = "kosmitaai_ui_translation_v2_" + code;
+      const cacheKey = "kosmitaai_ui_translation_v3_" + code;
       let saved = {};
       try { saved = JSON.parse(localStorage.getItem(cacheKey) || "{}"); } catch (_) {}
       const source = dictionaries.pl;
@@ -529,15 +529,18 @@ if ('serviceWorker' in navigator) window.addEventListener('load', () => navigato
           failed = true;
         }
       }
-      const translatedCount = Object.keys(saved).filter(key => source[key]).length;
+      const requiredKeys = Object.keys(source).filter(key => typeof source[key] === "string" && source[key]);
+      const translatedCount = requiredKeys.filter(key => typeof saved[key] === "string" && saved[key]).length;
+      const complete = translatedCount === requiredKeys.length;
       dictionaries[code] = {
         ...dictionaries.en,
-        ...Object.fromEntries(Object.keys(source).filter(key => saved[key]).map(key => [key, saved[key]])),
-        _translated: true
+        ...Object.fromEntries(requiredKeys.filter(key => saved[key]).map(key => [key, saved[key]])),
+        _translated: complete,
+        _translationAttempted: true
       };
       try { localStorage.setItem(cacheKey, JSON.stringify(saved)); } catch (_) {}
       rebuildReverse(code);
-      return { complete: translatedCount >= Object.keys(source).filter(key => typeof source[key] === "string" && source[key]).length, failed };
+      return { complete, failed: failed || !complete };
     })().finally(() => { delete translationJobs[code]; });
     return translationJobs[code];
   }
