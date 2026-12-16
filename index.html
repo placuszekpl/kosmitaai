@@ -104,7 +104,6 @@ body{min-height:0}
     <select id="languageSelect" class="feature-select" aria-label="Language" title="Language">
       <option value="pl">🇵🇱 Polski</option>
       <option value="en">🇬🇧 English</option>
-      <option value="de">🇩🇪 Deutsch</option>
       <option value="es">🇪🇸 Español</option>
       <option value="fr">🇫🇷 Français</option>
       <option value="ru">🇷🇺 Русский</option>
@@ -491,7 +490,7 @@ if ('serviceWorker' in navigator) window.addEventListener('load', () => navigato
   };
   // Tłumaczymy cały interfejs z polskiego na wybrany język i zapisujemy pakiet lokalnie.
   // Dzięki temu również komunikaty z modułów Google/Snapchat korzystają z tych samych tłumaczeń.
-  const EXTRA_LANGUAGES = ["fr","ru","uk","it","pt","nl","tr","zh","ja","ko","ar","cs","sk","sv","no","hi"];
+  const EXTRA_LANGUAGES = ["ru"];
   for (const code of EXTRA_LANGUAGES) dictionaries[code] = { ...dictionaries.en };
   const reverseByLang = {};
   function rebuildReverse(code) {
