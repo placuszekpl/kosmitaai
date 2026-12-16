@@ -506,31 +506,38 @@ if ('serviceWorker' in navigator) window.addEventListener('load', () => navigato
     if (!EXTRA_LANGUAGES.includes(code) || dictionaries[code]._translated) return;
     if (translationJobs[code]) return translationJobs[code];
     translationJobs[code] = (async () => {
-      const cacheKey = "kosmitaai_ui_translation_v1_" + code;
+      const cacheKey = "kosmitaai_ui_translation_v2_" + code;
       let saved = {};
       try { saved = JSON.parse(localStorage.getItem(cacheKey) || "{}"); } catch (_) {}
       const source = dictionaries.pl;
       const keys = Object.keys(source).filter(key => typeof source[key] === "string" && source[key] && !saved[key]);
-      for (let i = 0; i < keys.length; i += 4) {
-        await Promise.all(keys.slice(i, i + 4).map(async key => {
-          try {
-            const url = new URL("https://translate.googleapis.com/translate_a/single");
-            url.searchParams.set("client", "gtx");
-            url.searchParams.set("sl", "pl");
-            url.searchParams.set("tl", code);
-            url.searchParams.set("dt", "t");
-            url.searchParams.set("q", source[key]);
-            const response = await fetch(url.toString());
-            if (!response.ok) throw new Error("translation unavailable");
-            const data = await response.json();
-            const translated = Array.isArray(data?.[0]) ? data[0].map(part => part?.[0] || "").join("") : "";
-            if (translated) saved[key] = translated;
-          } catch (_) {}
-        }));
+      let failed = false;
+      for (let i = 0; i < keys.length; i += 20) {
+        try {
+          const response = await fetch(API_URL + "/translate-ui", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              language: code,
+              entries: keys.slice(i, i + 20).map(key => ({ key, text: source[key] }))
+            })
+          });
+          if (!response.ok) throw new Error("translation service unavailable");
+          const data = await response.json();
+          if (data && data.translations) Object.assign(saved, data.translations);
+        } catch (_) {
+          failed = true;
+        }
       }
-      dictionaries[code] = { ...dictionaries.en, ...Object.fromEntries(Object.keys(source).filter(key => saved[key]).map(key => [key, saved[key]])), _translated: Object.keys(saved).length > 0 };
+      const translatedCount = Object.keys(saved).filter(key => source[key]).length;
+      dictionaries[code] = {
+        ...dictionaries.en,
+        ...Object.fromEntries(Object.keys(source).filter(key => saved[key]).map(key => [key, saved[key]])),
+        _translated: true
+      };
       try { localStorage.setItem(cacheKey, JSON.stringify(saved)); } catch (_) {}
       rebuildReverse(code);
+      return { complete: translatedCount >= Object.keys(source).filter(key => typeof source[key] === "string" && source[key]).length, failed };
     })().finally(() => { delete translationJobs[code]; });
     return translationJobs[code];
   }
@@ -551,7 +558,16 @@ if ('serviceWorker' in navigator) window.addEventListener('load', () => navigato
     if (EXTRA_LANGUAGES.includes(code) && !dictionaries[code]._translated) {
       select.value=code; localStorage.setItem(KEY,code);
       setStatus("Tłumaczę interfejs…", "busy");
-      ensureLanguageDictionary(code).then(() => {
+      ensureLanguageDictionary(code).then(result => {
+        if (select.value === code) {
+          applyLanguage(code);
+          if (result && (!result.complete || result.failed)) {
+            setStatus("Część tłumaczeń niedostępna — używam dostępnych tłumaczeń.", "bad");
+          }
+        }
+      }).catch(() => {
+        dictionaries[code] = { ...dictionaries.en, _translated: true };
+        rebuildReverse(code);
         if (select.value === code) applyLanguage(code);
       });
       return;
