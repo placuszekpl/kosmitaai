@@ -106,6 +106,22 @@ body{min-height:0}
       <option value="en">🇬🇧 English</option>
       <option value="de">🇩🇪 Deutsch</option>
       <option value="es">🇪🇸 Español</option>
+      <option value="fr">🇫🇷 Français</option>
+      <option value="ru">🇷🇺 Русский</option>
+      <option value="uk">🇺🇦 Українська</option>
+      <option value="it">🇮🇹 Italiano</option>
+      <option value="pt">🇵🇹 Português</option>
+      <option value="nl">🇳🇱 Nederlands</option>
+      <option value="tr">🇹🇷 Türkçe</option>
+      <option value="zh">🇨🇳 中文</option>
+      <option value="ja">🇯🇵 日本語</option>
+      <option value="ko">🇰🇷 한국어</option>
+      <option value="ar">🇸🇦 العربية</option>
+      <option value="cs">🇨🇿 Čeština</option>
+      <option value="sk">🇸🇰 Slovenčina</option>
+      <option value="sv">🇸🇪 Svenska</option>
+      <option value="no">🇳🇴 Norsk</option>
+      <option value="hi">🇮🇳 हिन्दी</option>
     </select>
     <button class="voice-reply-toggle" id="voiceReplyToggle" type="button" aria-pressed="false">🔇 Głos: wyłączony</button>
     <button class="voice-reply-toggle" id="statsBtn" type="button">📊</button>
@@ -473,6 +489,9 @@ if ('serviceWorker' in navigator) window.addEventListener('load', () => navigato
       title:'Asistente de IA',newChat:'＋  Nuevo chat',menu:'MENÚ',assistant:'◈  Asistente de IA',history:'◷  Historial de chats',recent:'CHATS RECIENTES',search:'🔎 Buscar en el historial...',welcome:'¡Hola! Soy KosmitaAI',welcomeText:'Tu asistente personal. ¿Cómo puedo ayudarte?',placeholder:'Escribe un mensaje...',voiceOn:'🔊 Voz: activada',voiceOff:'🔇 Voz: desactivada',disclaimer:'KosmitaAI puede cometer errores. Comprueba la información importante.',privacy:'Política de privacidad',attach:'Analizar imágenes y archivos',send:'Enviar mensaje',menuOpen:'Abrir menú',voiceOnTitle:'Las respuestas se leerán en voz alta',voiceOffTitle:'Las respuestas serán solo texto',ready:'Listo para conversar',thinking:'KosmitaAI está preparando una respuesta…',think:'✦ Pensando…',you:'TÚ',delete:'Eliminar conversación',share:'↗ Compartir',copied:'Respuesta copiada — puedes pegarla en Snapchat.',shareFail:'No se pudo compartir la respuesta.',voiceEnabled:'Respuestas de voz activadas',textOnly:'Respuestas solo de texto',voiceRead:'Respuesta leída en voz alta.',voiceReadFail:'No se pudo leer la respuesta.',syncing:'Sincronizando el historial…',synced:'Historial sincronizado',syncFail:'Error de sincronización: ',saveDeleteFail:'No se pudo guardar la lista de conversaciones eliminadas',saveFail:'No se pudo guardar el historial',getHistoryFail:'No se pudo cargar el historial',deleteFail:'No se pudo eliminar la conversación definitivamente',uploadFail:'No se pudo guardar el historial',deleteConfirm:'¿Seguro que quieres eliminar la conversación',deletedCloud:'Conversación eliminada. La copia en la nube se actualizará al iniciar sesión.',historyTitle:'Historial de chats',localHistory:'El historial se guarda localmente en este dispositivo',fileLimit:'El límite del archivo es de 5 MB.',analyzing:'Analizando archivo…',analysisReady:'Análisis listo — añade una pregunta y envíala.',analysisFail:'No se pudo analizar el archivo.',analyzePrompt:'Analizar archivo',stats:'📊 ESTADÍSTICAS DE KOSMITAAI',chats:'Chats',messages:'Mensajes',sent:'Enviados',serverError:'Error del servidor',emptyAnswer:'El modelo de IA devolvió una respuesta vacía.',cannotAnswer:'No puedo responder ahora: ',unknown:'Error desconocido',error:'Se ha producido un error',privacyLink:'Política de privacidad',conversations:'Conversaciones',statsMessages:'Mensajes',statsSent:'Enviados',googleNav:"G  Cuenta de Google",snapNav:"👻  Cuenta de Snapchat",googleAccount:"Cuenta de Google",googleLogin:"Iniciar sesión con Google",googleSync:"Conecta tu cuenta de Google para sincronizar el historial de chats.",optionalLogin:"Puedes usar KosmitaAI sin iniciar sesión. Conectar una cuenta es opcional.",googleConnected:"Cuenta de Google conectada",logout:"Cerrar sesión",googleUser:"Usuario de Google",googleLoading:"Cargando el inicio de sesión de Google…",googleVerify:"Verificando la cuenta de Google…",googleSuccess:"¡Cuenta de Google conectada!",googleFail:"No se pudo iniciar sesión con Google.",googleLoadFail:"No se pudo cargar el inicio de sesión de Google.",googleStartFail:"No se pudo iniciar el inicio de sesión de Google.",googleConfigFail:"Falta configurar Google Client ID.",loggedOut:"Has cerrado sesión en KosmitaAI.",kosmitaAccount:"Cuenta de KosmitaAI",snapLoginTitle:"Iniciar sesión con Snapchat",snapConnectTitle:"Conecta tu cuenta de Snapchat con KosmitaAI.",snapConnected:"La cuenta de Snapchat está conectada.",snapSyncHelp:"Inicia sesión con Snapchat para conectar tu cuenta con KosmitaAI y sincronizar el historial entre dispositivos.",snapLoginButton:"Continuar con Snapchat",snapRedirect:"Redirigiendo al inicio de sesión seguro de Snapchat…",disconnect:"Desconectar",bitmoji:"Bitmoji",snapUser:"Usuario de Snapchat",shareFail2:"No se pudo compartir la respuesta.",shareTitle:"Respuesta de KosmitaAI",ownerNick:"Snapchat del creador: kosmitaoficial",yourAssistant:"TU ASISTENTE",guestMode:"Modo invitado: úsalo sin iniciar sesión. Puedes conectar Google o Snapchat para sincronizar el historial.",statsTitle:"Abrir estadísticas",fileAnalyzePrefix:"Analizar archivo",lazyAnswer:"Lo siento, mi creador perezoso no quiere ponerse en marcha, así que no lo sé.",syncErrorPrefix:"Error de sincronización: ",serverErrorPrefix:"Error del servidor: ",deleteCloudError:"No se pudo eliminar la conversación definitivamente",getHistoryError:"No se pudo cargar el historial",uploadHistoryError:"No se pudo guardar el historial",googleError:"Error al iniciar sesión con Google.",snapFooter:"Después de iniciar sesión, el historial se sincroniza con tu cuenta y se guarda en la base de datos de KosmitaAI. Sin iniciar sesión, permanece en este dispositivo.",copyPrompt:"Copiar respuesta:",snap:'snap: jeszczeniewiem2'
     }
   };
+  // Additional languages currently use the complete English UI dictionary as a safe fallback.
+  // AI replies and image descriptions use the selected language on the server.
+  for (const code of ["fr","ru","uk","it","pt","nl","tr","zh","ja","ko","ar","cs","sk","sv","no","hi"]) dictionaries[code] = { ...dictionaries.en };
   const reverseByLang = {};
   Object.keys(dictionaries).forEach(code => {
     reverseByLang[code] = {};
