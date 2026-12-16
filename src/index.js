@@ -495,7 +495,13 @@ export default {
           en: { unavailable:"File analysis is unavailable.", missing:"No file was received.", limit:"The file exceeds the 5 MB limit.", imageFail:"Could not read the image.", formats:"Supported formats: images, TXT, MD, CSV and JSON. PDF is not supported yet." },
           de: { unavailable:"Die Dateianalyse ist nicht verfügbar.", missing:"Es wurde keine Datei empfangen.", limit:"Die Datei überschreitet das Limit von 5 MB.", imageFail:"Das Bild konnte nicht gelesen werden.", formats:"Unterstützte Formate: Bilder, TXT, MD, CSV und JSON. PDF wird noch nicht unterstützt." },
           es: { unavailable:"El análisis de archivos no está disponible.", missing:"No se ha recibido ningún archivo.", limit:"El archivo supera el límite de 5 MB.", imageFail:"No se pudo leer la imagen.", formats:"Formatos compatibles: imágenes, TXT, MD, CSV y JSON. PDF todavía no es compatible." }
-        }[language];
+        }[language] || {
+          unavailable:"File analysis is unavailable.",
+          missing:"No file was received.",
+          limit:"The file exceeds the 5 MB limit.",
+          imageFail:"Could not read the image.",
+          formats:"Supported formats: images, TXT, MD, CSV and JSON. PDF is not supported yet."
+        };
         if (!env.AI || typeof env.AI.run !== "function") return json({error:messages.unavailable},503,cors);
         const file = form.get("file");
         if (!(file instanceof File) || !file.size) return json({error:messages.missing},400,cors);
