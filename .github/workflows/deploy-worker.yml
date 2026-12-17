@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "src/**"
+      - "migrations/**"
       - "wrangler.jsonc"
       - ".github/workflows/deploy-worker.yml"
   workflow_dispatch:
@@ -25,4 +26,4 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: e85d13354eedce65292de92e898a9d66
-          command: deploy
+          command: d1 migrations apply kocmitaai-db --remote && deploy
