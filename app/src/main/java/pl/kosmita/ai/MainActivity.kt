@@ -89,7 +89,7 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
         else lightColorScheme(primary = androidx.compose.ui.graphics.Color(0xFF7543CF), secondary = androidx.compose.ui.graphics.Color(0xFF8957E5), background = androidx.compose.ui.graphics.Color(0xFFF5F3FA), surface = androidx.compose.ui.graphics.Color.White)
 
     LaunchedEffect(accountToken, messages.size, conversationId) {
-        if (accountToken.isNotBlank()) {
+        if (accountToken.isNotBlank() && messages.isNotEmpty()) {
             try {
                 syncNativeHistory(accountToken, messages, prefs, conversationId, conversationTitle)
                 syncStatus = "Historia zsynchronizowana"
@@ -316,7 +316,7 @@ private suspend fun syncNativeHistory(token: String, messages: List<ChatMessage>
     messages.takeLast(20).forEach { msg ->
         contents.put(JSONObject().put("role", if (msg.role == "user") "user" else "model").put("parts", JSONArray().put(JSONObject().put("text", msg.text))))
     }
-    val title = if (conversationTitle == "Nowa rozmowa" && messages.any { it.role == "user" }) messages.first { it.role == "user" }.text.trim().take(34) else conversationTitle
+    val title = if ((conversationTitle == "Nowa rozmowa" || conversationTitle == "Rozmowa z aplikacji") && messages.any { it.role == "user" }) messages.first { it.role == "user" }.text.trim().replace("\\s+".toRegex(), " ").take(34) else conversationTitle
     val updated = System.currentTimeMillis()
     val conversation = JSONObject().put("id", conversationId).put("title", title.ifBlank { "Nowa rozmowa" }).put("contents", contents).put("updated", updated)
     val payload = JSONObject().put("conversations", JSONArray().put(conversation))
