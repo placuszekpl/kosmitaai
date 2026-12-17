@@ -1,166 +1,277 @@
 package pl.kosmita.ai
 
-import android.annotation.SuppressLint
-import android.content.Intent
-import android.graphics.Color
-import android.net.Uri
 import android.os.Bundle
-import android.view.View
-import android.view.WindowManager
-import android.webkit.CookieManager
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
-import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 
-private const val KOSMITA_URL = "https://kosmitaai.vercel.app/"
+private const val API_URL = "https://kosmitaai.mazurkazimierz17.workers.dev/chat"
+
+data class ChatMessage(val role: String, val text: String)
 
 class MainActivity : ComponentActivity() {
-    private var kosmitaWebView: WebView? = null
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        window.statusBarColor = Color.rgb(17, 16, 25)
-        window.navigationBarColor = Color.rgb(17, 16, 25)
-        window.decorView.setBackgroundColor(Color.rgb(17, 16, 25))
-
-        setContent {
-            KosmitaWebScreen { view -> kosmitaWebView = view }
-        }
-
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                val view = kosmitaWebView
-                if (view?.canGoBack() == true) view.goBack() else finish()
-            }
-        })
-    }
-
-    override fun onDestroy() {
-        kosmitaWebView?.apply {
-            stopLoading()
-            webChromeClient = null
-            webViewClient = WebViewClient()
-            destroy()
-        }
-        kosmitaWebView = null
-        super.onDestroy()
+        setContent { KosmitaApp() }
     }
 }
 
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun KosmitaWebScreen(onWebViewCreated: (WebView) -> Unit) {
-    AndroidView(
-        modifier = Modifier.fillMaxSize(),
-        factory = { context ->
-            WebView(context).apply {
-                setBackgroundColor(Color.rgb(17, 16, 25))
-                setLayerType(View.LAYER_TYPE_SOFTWARE, null)
-                isVerticalScrollBarEnabled = false
-                isFocusable = true
-                isFocusableInTouchMode = true
+private fun KosmitaApp() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("kosmita_native", 0) }
+    var darkMode by remember { mutableStateOf(prefs.getBoolean("dark", true)) }
+    var language by remember { mutableStateOf(prefs.getString("language", "pl") ?: "pl") }
+    var screen by remember { mutableStateOf("chat") }
+    var input by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val messages = remember {
+        mutableStateListOf<ChatMessage>().apply {
+            try {
+                val saved = JSONArray(prefs.getString("messages", "[]") ?: "[]")
+                for (i in 0 until saved.length()) {
+                    val item = saved.getJSONObject(i)
+                    add(ChatMessage(item.optString("role", "assistant"), item.optString("text", "")))
+                }
+            } catch (_: Exception) { }
+        }
+    }
+    val listState = rememberLazyListState()
 
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                settings.databaseEnabled = true
-                settings.loadsImagesAutomatically = true
-                settings.javaScriptCanOpenWindowsAutomatically = true
-                settings.setSupportMultipleWindows(false)
-                settings.allowFileAccess = false
-                settings.allowContentAccess = false
-                settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
+    MaterialTheme(colorScheme = if (darkMode) darkColorScheme(
+        primary = androidx.compose.ui.graphics.Color(0xFFB995FF),
+        secondary = androidx.compose.ui.graphics.Color(0xFF9B75E8),
+        background = androidx.compose.ui.graphics.Color(0xFF111019),
+        surface = androidx.compose.ui.graphics.Color(0xFF1B1825)
+    ) else lightColorScheme(
+        primary = androidx.compose.ui.graphics.Color(0xFF7543CF),
+        secondary = androidx.compose.ui.graphics.Color(0xFF8957E5),
+        background = androidx.compose.ui.graphics.Color(0xFFF5F3FA),
+        surface = androidx.compose.ui.graphics.Color(0xFFFFFFFF)
+    )) {
+        val colors = MaterialTheme.colorScheme
+        Column(
+            modifier = Modifier.fillMaxSize()
+                .background(colors.background)
+                .imePadding()
+                .navigationBarsPadding()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().background(colors.surface).padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("✦", color = colors.primary, style = MaterialTheme.typography.headlineSmall)
+                Spacer(Modifier.width(9.dp))
+                Text("KOSMITAAI", fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { screen = if (screen == "settings") "chat" else "settings" }) {
+                    Text(if (screen == "settings") "Czat" else "⚙ Ustawienia")
+                }
+            }
 
-                CookieManager.getInstance().setAcceptCookie(true)
-                CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-
-                webChromeClient = WebChromeClient()
-                webViewClient = object : WebViewClient() {
-                    private fun showLoadError(message: String) {
-                        val safeMessage = message
-                            .replace("&", "&amp;")
-                            .replace("<", "&lt;")
-                            .replace(">", "&gt;")
-                        val html = """
-                            <!doctype html><html lang="pl"><meta name="viewport" content="width=device-width, initial-scale=1">
-                            <body style="margin:0;background:#111019;color:#f4f0fa;font:16px system-ui;min-height:100vh;display:grid;place-items:center;text-align:center">
-                              <main style="padding:28px;max-width:440px">
-                                <div style="font-size:38px;color:#c5a5ff">✦</div>
-                                <h2 style="margin:12px 0">Nie udało się otworzyć KosmitaAI</h2>
-                                <p style="color:#aaa2b5">Połączenie z witryną nie powiodło się. Sprawdź internet i spróbuj ponownie.</p>
-                                <p style="font-size:12px;color:#777184">$safeMessage</p>
-                                <button onclick="location.href='$KOSMITA_URL'" style="margin-top:12px;padding:13px 22px;border:0;border-radius:10px;background:#8957e5;color:white;font-size:15px">Spróbuj ponownie</button>
-                              </main>
-                            </body></html>
-                        """.trimIndent()
-                        loadDataWithBaseURL(KOSMITA_URL, html, "text/html", "UTF-8", null)
+            if (screen == "settings") {
+                Column(Modifier.fillMaxSize().padding(20.dp)) {
+                    Text("Ustawienia", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    Text("Wygląd aplikacji", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FilterChip(selected = darkMode, onClick = {
+                            darkMode = true
+                            prefs.edit().putBoolean("dark", true).apply()
+                        }, label = { Text("🌙 Ciemny") })
+                        FilterChip(selected = !darkMode, onClick = {
+                            darkMode = false
+                            prefs.edit().putBoolean("dark", false).apply()
+                        }, label = { Text("☀ Jasny") })
                     }
-
-                    override fun onReceivedError(
-                        view: WebView,
-                        request: WebResourceRequest,
-                        error: WebResourceError
-                    ) {
-                        super.onReceivedError(view, request, error)
-                        if (request.isForMainFrame) {
-                            showLoadError(error.description?.toString() ?: "Błąd połączenia")
+                    Spacer(Modifier.height(24.dp))
+                    Text("Język odpowiedzi", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(10.dp))
+                    listOf("pl" to "Polski", "en" to "English", "es" to "Español", "ru" to "Русский").forEach { (code, label) ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = language == code, onClick = {
+                                language = code
+                                prefs.edit().putString("language", code).apply()
+                            })
+                            Text(label)
                         }
                     }
-
-                    override fun onReceivedHttpError(
-                        view: WebView,
-                        request: WebResourceRequest,
-                        errorResponse: android.webkit.WebResourceResponse
+                    Spacer(Modifier.height(20.dp))
+                    Text("Konto Google jest opcjonalne. Czat działa również bez logowania.", color = colors.onSurfaceVariant)
+                }
+            } else {
+                if (messages.isEmpty()) {
+                    Column(
+                        modifier = Modifier.weight(1f).fillMaxWidth().padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
-                        super.onReceivedHttpError(view, request, errorResponse)
-                        if (request.isForMainFrame && errorResponse.statusCode >= 400) {
-                            showLoadError("Błąd strony: HTTP ${errorResponse.statusCode}")
-                        }
+                        Text("✦", color = colors.primary, style = MaterialTheme.typography.displayLarge)
+                        Text("Cześć! Jestem KosmitaAI", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(8.dp))
+                        Text("Napisz, w czym mogę Ci pomóc.", color = colors.onSurfaceVariant)
                     }
-
-                    override fun onPageFinished(view: WebView, url: String) {
-                        super.onPageFinished(view, url)
-                        if (url.startsWith(KOSMITA_URL)) {
-                            view.evaluateJavascript(
-                                "(function(){return !document.body || document.body.innerText.trim().length === 0})()"
-                            ) { result ->
-                                if (result == "true") {
-                                    showLoadError("Strona otworzyła się bez treści")
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        state = listState,
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        itemsIndexed(messages) { _, message ->
+                            val isUser = message.role == "user"
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start) {
+                                Surface(
+                                    color = if (isUser) colors.primary.copy(alpha = 0.18f) else colors.surface,
+                                    shape = RoundedCornerShape(16.dp),
+                                    tonalElevation = 1.dp,
+                                    modifier = Modifier.widthIn(max = 340.dp)
+                                ) {
+                                    Column(Modifier.padding(14.dp)) {
+                                        Text(if (isUser) "TY" else "KOSMITAAI", color = colors.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                        Spacer(Modifier.height(5.dp))
+                                        Text(message.text, color = colors.onSurface)
+                                    }
                                 }
                             }
                         }
-                    }
-
-                    override fun shouldOverrideUrlLoading(
-                        view: WebView,
-                        request: WebResourceRequest
-                    ): Boolean {
-                        val uri = request.url
-                        val scheme = uri.scheme?.lowercase()
-                        if (scheme == "https" || scheme == "http") return false
-
-                        return try {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, uri))
-                            true
-                        } catch (_: Exception) {
-                            true
+                        if (loading) item {
+                            Text("KosmitaAI pisze…", color = colors.primary, modifier = Modifier.padding(8.dp))
                         }
+                    }
+                    LaunchedEffect(messages.size, loading) {
+                        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
                     }
                 }
 
-                onWebViewCreated(this)
-                loadUrl(KOSMITA_URL)
+                if (error.isNotBlank()) {
+                    Text(error, color = colors.error, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().background(colors.surface).padding(10.dp),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    OutlinedTextField(
+                        value = input,
+                        onValueChange = { input = it },
+                        modifier = Modifier.weight(1f),
+                        placeholder = { Text("Napisz wiadomość…") },
+                        maxLines = 5,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                        keyboardActions = KeyboardActions(onSend = {
+                            if (input.isNotBlank() && !loading) {
+                                val prompt = input.trim()
+                                input = ""
+                                sendMessage(prompt, messages, language, prefs, scope, { loading = it }, { error = it })
+                            }
+                        })
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        enabled = input.isNotBlank() && !loading,
+                        onClick = {
+                            val prompt = input.trim()
+                            input = ""
+                            sendMessage(prompt, messages, language, prefs, scope, { loading = it }, { error = it })
+                        },
+                        modifier = Modifier.height(56.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp)
+                    ) { Text("➤") }
+                }
+                Row(Modifier.fillMaxWidth().background(colors.surface).padding(start = 16.dp, end = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("KosmitaAI • rozmowy zapisywane na tym urządzeniu", color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = {
+                        messages.clear()
+                        prefs.edit().putString("messages", "[]").apply()
+                        error = ""
+                    }) { Text("Nowy czat") }
+                }
             }
         }
-    )
+    }
+}
+
+private fun sendMessage(
+    prompt: String,
+    messages: MutableList<ChatMessage>,
+    language: String,
+    prefs: android.content.SharedPreferences,
+    scope: kotlinx.coroutines.CoroutineScope,
+    setLoading: (Boolean) -> Unit,
+    setError: (String) -> Unit
+) {
+    messages.add(ChatMessage("user", prompt))
+    saveMessages(messages, prefs)
+    setLoading(true)
+    setError("")
+    scope.launch {
+        try {
+            val answer = withContext(Dispatchers.IO) {
+                val payloadMessages = messages.takeLast(20)
+                val contents = JSONArray()
+                payloadMessages.forEach { item ->
+                    contents.put(JSONObject().put("role", item.role).put("content", item.text))
+                }
+                val body = JSONObject().put("contents", contents).put("language", language).put("personality", "friendly")
+                val connection = (URL(API_URL).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 20000
+                    readTimeout = 60000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                }
+                try {
+                    connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                    val status = connection.responseCode
+                    val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                    val response = stream.bufferedReader().use { it.readText() }
+                    val json = JSONObject(response)
+                    if (status !in 200..299) throw Exception(json.optString("error", "Błąd serwera (" + status + ")"))
+                    json.optString("text").takeIf { it.isNotBlank() } ?: throw Exception("AI zwróciło pustą odpowiedź.")
+                } finally {
+                    connection.disconnect()
+                }
+            }
+            messages.add(ChatMessage("assistant", answer))
+            saveMessages(messages, prefs)
+        } catch (e: Exception) {
+            setError(e.message ?: "Nie udało się połączyć z KosmitaAI.")
+        } finally {
+            setLoading(false)
+        }
+    }
+}
+
+private fun saveMessages(messages: List<ChatMessage>, prefs: android.content.SharedPreferences) {
+    val array = JSONArray()
+    messages.takeLast(100).forEach { item ->
+        array.put(JSONObject().put("role", item.role).put("text", item.text))
+    }
+    prefs.edit().putString("messages", array.toString()).apply()
 }
