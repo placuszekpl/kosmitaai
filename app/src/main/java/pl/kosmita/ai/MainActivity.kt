@@ -67,6 +67,8 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
     var accountName by remember { mutableStateOf(prefs.getString("account_name", "") ?: "") }
     var accountProvider by remember { mutableStateOf(prefs.getString("account_provider", "") ?: "") }
     val scope = rememberCoroutineScope()
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    LaunchedEffect(drawerOpen) { if (drawerOpen) drawerState.open() else drawerState.close() }
     val messages = remember {
         mutableStateListOf<ChatMessage>().apply {
             try {
@@ -93,8 +95,9 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
 
     MaterialTheme(colorScheme = colors) {
         ModalNavigationDrawer(
-            drawerState = rememberDrawerState(if (drawerOpen) DrawerValue.Open else DrawerValue.Closed),
+            drawerState = drawerState,
             gesturesEnabled = true,
+            onDismissRequest = { drawerOpen = false },
             drawerContent = {
                 ModalDrawerSheet(modifier = Modifier.width(292.dp), drawerContainerColor = colors.surface) {
                     Column(Modifier.fillMaxWidth().padding(20.dp)) {
