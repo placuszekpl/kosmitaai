@@ -66,6 +66,8 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
     var error by remember { mutableStateOf("") }
     var accountName by remember { mutableStateOf(prefs.getString("account_name", "") ?: "") }
     var accountProvider by remember { mutableStateOf(prefs.getString("account_provider", "") ?: "") }
+    var accountToken by remember { mutableStateOf(prefs.getString("account_token", "") ?: "") }
+    var syncStatus by remember { mutableStateOf("Historia lokalna") }
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     LaunchedEffect(drawerOpen) { if (drawerOpen) drawerState.open() else drawerState.close() }
@@ -81,12 +83,23 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
     val colors = if (dark) darkColorScheme(primary = androidx.compose.ui.graphics.Color(0xFFB995FF), secondary = androidx.compose.ui.graphics.Color(0xFF9B75E8), background = androidx.compose.ui.graphics.Color(0xFF111019), surface = androidx.compose.ui.graphics.Color(0xFF1B1825))
         else lightColorScheme(primary = androidx.compose.ui.graphics.Color(0xFF7543CF), secondary = androidx.compose.ui.graphics.Color(0xFF8957E5), background = androidx.compose.ui.graphics.Color(0xFFF5F3FA), surface = androidx.compose.ui.graphics.Color.White)
 
+    LaunchedEffect(accountToken, messages.size) {
+        if (accountToken.isNotBlank()) {
+            try {
+                syncNativeHistory(accountToken, messages, prefs)
+                syncStatus = "Historia zsynchronizowana"
+            } catch (e: Exception) {
+                syncStatus = "Błąd synchronizacji: ${e.message ?: "spróbuj ponownie"}"
+            }
+        } else syncStatus = "Historia lokalna — zaloguj się, aby synchronizować"
+    }
+
     LaunchedEffect(snapCode) {
         if (!snapCode.isNullOrBlank()) {
             authLoading = true
             try {
                 val data = postJson("$BASE_URL/auth/snapchat/native-exchange", JSONObject().put("code", snapCode))
-                saveAccount(data, "Snapchat", prefs) { name, provider -> accountName = name; accountProvider = provider }
+                saveAccount(data, "Snapchat", prefs) { name, provider -> accountName = name; accountProvider = provider; accountToken = prefs.getString("account_token", "") ?: "" }
                 error = "Połączono z kontem Snapchat!"
             } catch (e: Exception) { error = e.message ?: "Nie udało się dokończyć logowania Snapchat." }
             finally { authLoading = false; clearSnapCode() }
@@ -116,7 +129,7 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
                         Spacer(Modifier.height(8.dp))
                         if (accountProvider == "Snapchat") {
                             Text(accountName.ifBlank { "Połączono ze Snapchatem" }, fontWeight = FontWeight.SemiBold)
-                            TextButton(onClick = { logout(prefs) { accountName = ""; accountProvider = "" } }) { Text("Wyloguj") }
+                            TextButton(onClick = { logout(prefs) { accountName = ""; accountProvider = ""; accountToken = "" } }) { Text("Wyloguj") }
                         } else {
                             FilledTonalButton(onClick = { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$BASE_URL/auth/snapchat/start"))) }, modifier = Modifier.fillMaxWidth(), enabled = !authLoading) {
                                 Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(8.dp)); Text("Zaloguj przez Snapchat")
@@ -169,7 +182,7 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
                                         if (credential !is CustomCredential || credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) throw Exception("Nie otrzymałem poprawnego tokenu Google.")
                                         val google = GoogleIdTokenCredential.createFrom(credential.data)
                                         val response = postJson("$BASE_URL/auth/google/complete", JSONObject().put("credential", google.idToken))
-                                        saveAccount(response, "Google", prefs) { name, provider -> accountName = name; accountProvider = provider }
+                                        saveAccount(response, "Google", prefs) { name, provider -> accountName = name; accountProvider = provider; accountToken = prefs.getString("account_token", "") ?: "" }
                                         error = "Zalogowano przez Google!"
                                     } catch (e: Exception) { error = e.message ?: "Logowanie Google nie powiodło się." }
                                     finally { authLoading = false }
@@ -177,7 +190,7 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
                             }, modifier = Modifier.fillMaxWidth(), enabled = !authLoading) {
                                 Icon(Icons.Default.AccountCircle, null); Spacer(Modifier.width(8.dp)); Text(if (accountProvider == "Google") "Zalogowano przez Google" else "Zaloguj się przez Google")
                             }
-                            if (accountProvider.isNotBlank()) TextButton(onClick = { logout(prefs) { accountName = ""; accountProvider = "" } }) { Text("Wyloguj") }
+                            if (accountProvider.isNotBlank()) TextButton(onClick = { logout(prefs) { accountName = ""; accountProvider = ""; accountToken = "" } }) { Text("Wyloguj") }
                             if (error.isNotBlank()) Text(error, color = colors.primary, modifier = Modifier.padding(top = 12.dp))
                             Spacer(Modifier.height(12.dp))
                             Text("Możesz korzystać z KosmitaAI bez konta. Snapchat jest dostępny również w panelu bocznym.", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -186,7 +199,7 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
                     "history" -> {
                         Column(Modifier.fillMaxSize().padding(20.dp)) {
                             Text("Historia rozmów", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                            Text("Ostatnia rozmowa jest zapisywana na tym urządzeniu.", color = colors.onSurfaceVariant)
+                            Text(syncStatus, color = colors.onSurfaceVariant)
                             Spacer(Modifier.height(12.dp))
                             messages.forEach { Text((if (it.role == "user") "Ty: " else "KosmitaAI: ") + it.text.take(120), modifier = Modifier.padding(vertical = 6.dp)) }
                         }
@@ -230,6 +243,58 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+private suspend fun syncNativeHistory(token: String, messages: List<ChatMessage>, prefs: android.content.SharedPreferences) = withContext(Dispatchers.IO) {
+    val headersToken = token
+    val current = JSONArray()
+    messages.takeLast(20).forEach { current.put(JSONObject().put("role", it.role).put("content", it.text)) }
+    val localUpdated = prefs.getLong("native_history_updated", 0L)
+    val get = URL("$BASE_URL/conversations").openConnection() as HttpURLConnection
+    val remoteConversation: JSONObject?
+    try {
+        get.requestMethod = "GET"; get.connectTimeout = 15000; get.readTimeout = 20000
+        get.setRequestProperty("Authorization", "Bearer $headersToken")
+        val status = get.responseCode
+        val stream = if (status in 200..299) get.inputStream else get.errorStream
+        val data = JSONObject(stream.bufferedReader().use { it.readText() })
+        if (status !in 200..299) throw Exception(data.optString("error", "Pobieranie historii nie powiodło się"))
+        val rows = data.optJSONArray("conversations") ?: JSONArray()
+        var found: JSONObject? = null
+        for (i in 0 until rows.length()) {
+            val row = rows.optJSONObject(i)
+            if (row?.optString("id") == "native-main") { found = row; break }
+        }
+        remoteConversation = found
+    } finally { get.disconnect() }
+
+    val remoteUpdated = remoteConversation?.optLong("updated", 0L) ?: 0L
+    val useRemote = remoteConversation != null && remoteUpdated > localUpdated && messages.isEmpty()
+    val contents = if (useRemote) remoteConversation!!.optJSONArray("contents") ?: JSONArray() else current
+    if (useRemote) {
+        val restored = JSONArray()
+        for (i in 0 until contents.length()) {
+            val item = contents.optJSONObject(i) ?: continue
+            restored.put(JSONObject().put("role", item.optString("role", "assistant")).put("text", item.optString("content", "")))
+        }
+        prefs.edit().putString("messages", restored.toString()).putLong("native_history_updated", remoteUpdated).apply()
+    } else {
+        val updated = maxOf(System.currentTimeMillis(), localUpdated + 1)
+        val conversation = JSONObject().put("id", "native-main").put("title", messages.firstOrNull { it.role == "user" }?.text?.take(34) ?: "Rozmowa z aplikacji").put("contents", current).put("updated", updated)
+        val list = JSONArray().put(conversation)
+        val put = URL("$BASE_URL/conversations").openConnection() as HttpURLConnection
+        try {
+            put.requestMethod = "PUT"; put.connectTimeout = 15000; put.readTimeout = 20000; put.doOutput = true
+            put.setRequestProperty("Authorization", "Bearer $headersToken")
+            put.setRequestProperty("Content-Type", "application/json")
+            put.outputStream.use { it.write(JSONObject().put("conversations", list).toString().toByteArray(Charsets.UTF_8)) }
+            val status = put.responseCode
+            val stream = if (status in 200..299) put.inputStream else put.errorStream
+            val data = JSONObject(stream.bufferedReader().use { it.readText() })
+            if (status !in 200..299) throw Exception(data.optString("error", "Zapisywanie historii nie powiodło się"))
+            prefs.edit().putLong("native_history_updated", updated).apply()
+        } finally { put.disconnect() }
     }
 }
 
