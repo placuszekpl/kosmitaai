@@ -97,7 +97,6 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
         ModalNavigationDrawer(
             drawerState = drawerState,
             gesturesEnabled = true,
-            onDismissRequest = { drawerOpen = false },
             drawerContent = {
                 ModalDrawerSheet(modifier = Modifier.width(292.dp), drawerContainerColor = colors.surface) {
                     Column(Modifier.fillMaxWidth().padding(20.dp)) {
