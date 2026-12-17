@@ -450,7 +450,7 @@ async function answerYapperMessage(data, env) {
       "przepraszam ale mój leniwy tworca nie chce ruszyc dupy i nie wiem", data.id);
     return;
   }
-  if (plainText === "kto cie stworzyl" || plainText === "kto sie stworzyl") {
+  if (plainText === "kto cie stworzyl") {
     await sendYapperMessage(env, channelId, "@kosmitusoficial", data.id);
     return;
   }
