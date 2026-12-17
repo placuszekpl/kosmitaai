@@ -58,7 +58,7 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
     val activity = context as ComponentActivity
     val prefs = remember { context.getSharedPreferences("kosmita_native", 0) }
     var dark by remember { mutableStateOf(prefs.getBoolean("dark", true)) }
-    var language by remember { mutableStateOf(prefs.getString("language", "pl") ?: "pl") }
+    var language by remember { mutableStateOf(prefs.getString("app_language", "pl") ?: "pl") }
     var screen by remember { mutableStateOf("chat") }
     var drawerOpen by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
@@ -68,9 +68,9 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
     var accountName by remember { mutableStateOf(prefs.getString("account_name", "") ?: "") }
     var accountProvider by remember { mutableStateOf(prefs.getString("account_provider", "") ?: "") }
     var accountToken by remember { mutableStateOf(prefs.getString("account_token", "") ?: "") }
-    var syncStatus by remember { mutableStateOf("Historia lokalna") }
+    var syncStatus by remember { mutableStateOf(appText(language, "Historia lokalna", "Local history", "Historial local", "Локальная история")) }
     var conversationId by remember { mutableStateOf(prefs.getString("active_conversation_id", "native-main") ?: "native-main") }
-    var conversationTitle by remember { mutableStateOf(prefs.getString("active_conversation_title", "Rozmowa z aplikacji") ?: "Rozmowa z aplikacji") }
+    var conversationTitle by remember { mutableStateOf(prefs.getString("active_conversation_title", appText(language, "Rozmowa z aplikacji", "Chat from the app", "Conversación desde la aplicación", "Чат из приложения")) ?: appText(language, "Rozmowa z aplikacji", "Chat from the app", "Conversación desde la aplicación", "Чат из приложения")) }
     val historyItems = remember { mutableStateListOf<HistoryItem>() }
     var historyLoading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -92,11 +92,11 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
         if (accountToken.isNotBlank() && messages.isNotEmpty()) {
             try {
                 syncNativeHistory(accountToken, messages, prefs, conversationId, conversationTitle)
-                syncStatus = "Historia zsynchronizowana"
+                syncStatus = appText(language, "Historia zsynchronizowana", "History synced", "Historial sincronizado", "История синхронизирована")
             } catch (e: Exception) {
                 syncStatus = "Błąd synchronizacji: ${e.message ?: "spróbuj ponownie"}"
             }
-        } else syncStatus = "Historia lokalna — zaloguj się, aby synchronizować"
+        } else syncStatus = appText(language, "Historia lokalna — zaloguj się, aby synchronizować", "Local history — sign in to sync", "Historial local: inicia sesión para sincronizar", "Локальная история — войдите для синхронизации")
     }
 
     LaunchedEffect(snapCode) {
@@ -105,8 +105,8 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
             try {
                 val data = postJson("$BASE_URL/auth/snapchat/native-exchange", JSONObject().put("code", snapCode))
                 saveAccount(data, "Snapchat", prefs) { name, provider -> accountName = name; accountProvider = provider; accountToken = prefs.getString("account_token", "") ?: "" }
-                error = "Połączono z kontem Snapchat!"
-            } catch (e: Exception) { error = e.message ?: "Nie udało się dokończyć logowania Snapchat." }
+                error = appText(language, "Połączono z kontem Snapchat!", "Snapchat account connected!", "¡Cuenta de Snapchat conectada!", "Аккаунт Snapchat подключён!")
+            } catch (e: Exception) { error = e.message ?: appText(language, "Nie udało się dokończyć logowania Snapchat.", "Could not finish Snapchat sign-in.", "No se pudo completar el inicio de sesión de Snapchat.", "Не удалось завершить вход через Snapchat.") }
             finally { authLoading = false; clearSnapCode() }
         }
     }
@@ -120,26 +120,26 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
                     Column(Modifier.fillMaxWidth().padding(20.dp)) {
                         Text("✦", color = colors.primary, style = MaterialTheme.typography.displaySmall)
                         Text("KOSMITAAI", fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)
-                        Text("Twój asystent AI", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        Text(appText(language, "Twój asystent AI", "Your AI assistant", "Tu asistente de IA", "Ваш ИИ-помощник"), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                     HorizontalDivider()
-                    NavigationDrawerItem(label = { Text("Nowa rozmowa") }, selected = screen == "chat", icon = { Icon(Icons.Default.Add, null) }, onClick = { conversationId = "chat-" + System.currentTimeMillis().toString(36); conversationTitle = "Nowa rozmowa"; prefs.edit().putString("active_conversation_id", conversationId).putString("active_conversation_title", conversationTitle).apply(); messages.clear(); prefs.edit().putString("messages", "[]").apply(); screen = "chat"; drawerOpen = false }, modifier = Modifier.padding(horizontal = 12.dp))
-                    NavigationDrawerItem(label = { Text("Asystent AI") }, selected = screen == "chat", icon = { Icon(Icons.Default.Chat, null) }, onClick = { screen = "chat"; drawerOpen = false }, modifier = Modifier.padding(horizontal = 12.dp))
-                    NavigationDrawerItem(label = { Text("Historia rozmów") }, selected = screen == "history", icon = { Icon(Icons.Default.History, null) }, onClick = { screen = "history"; drawerOpen = false }, modifier = Modifier.padding(horizontal = 12.dp))
-                    NavigationDrawerItem(label = { Text("Ustawienia") }, selected = screen == "settings", icon = { Icon(Icons.Default.Settings, null) }, onClick = { screen = "settings"; drawerOpen = false }, modifier = Modifier.padding(horizontal = 12.dp))
+                    NavigationDrawerItem(label = { Text(appText(language, "Nowa rozmowa", "New chat", "Nueva conversación", "Новый чат")) }, selected = screen == "chat", icon = { Icon(Icons.Default.Add, null) }, onClick = { conversationId = "chat-" + System.currentTimeMillis().toString(36); conversationTitle = appText(language, "Nowa rozmowa", "New chat", "Nueva conversación", "Новый чат"); prefs.edit().putString("active_conversation_id", conversationId).putString("active_conversation_title", conversationTitle).apply(); messages.clear(); prefs.edit().putString("messages", "[]").apply(); screen = "chat"; drawerOpen = false }, modifier = Modifier.padding(horizontal = 12.dp))
+                    NavigationDrawerItem(label = { Text(appText(language, "Asystent AI", "AI assistant", "Asistente de IA", "ИИ-ассистент")) }, selected = screen == "chat", icon = { Icon(Icons.Default.Chat, null) }, onClick = { screen = "chat"; drawerOpen = false }, modifier = Modifier.padding(horizontal = 12.dp))
+                    NavigationDrawerItem(label = { Text(appText(language, "Historia rozmów", "Chat history", "Historial de chats", "История чатов")) }, selected = screen == "history", icon = { Icon(Icons.Default.History, null) }, onClick = { screen = "history"; drawerOpen = false }, modifier = Modifier.padding(horizontal = 12.dp))
+                    NavigationDrawerItem(label = { Text(appText(language, "Ustawienia", "Settings", "Ajustes", "Настройки")) }, selected = screen == "settings", icon = { Icon(Icons.Default.Settings, null) }, onClick = { screen = "settings"; drawerOpen = false }, modifier = Modifier.padding(horizontal = 12.dp))
                     Spacer(Modifier.weight(1f))
                     HorizontalDivider()
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                        Text("KONTO SNAPCHAT", color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        Text(appText(language, "KONTO SNAPCHAT", "SNAPCHAT ACCOUNT", "CUENTA DE SNAPCHAT", "АККАУНТ SNAPCHAT"), color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(8.dp))
                         if (accountProvider == "Snapchat") {
-                            Text(accountName.ifBlank { "Połączono ze Snapchatem" }, fontWeight = FontWeight.SemiBold)
-                            TextButton(onClick = { logout(prefs) { accountName = ""; accountProvider = ""; accountToken = "" } }) { Text("Wyloguj") }
+                            Text(accountName.ifBlank { appText(language, "Połączono ze Snapchatem", "Connected to Snapchat", "Conectado a Snapchat", "Подключено к Snapchat") }, fontWeight = FontWeight.SemiBold)
+                            TextButton(onClick = { logout(prefs) { accountName = ""; accountProvider = ""; accountToken = "" } }) { Text(appText(language, "Wyloguj", "Log out", "Cerrar sesión", "Выйти")) }
                         } else {
                             FilledTonalButton(onClick = { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$BASE_URL/auth/snapchat/start"))) }, modifier = Modifier.fillMaxWidth(), enabled = !authLoading) {
-                                Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(8.dp)); Text("Zaloguj przez Snapchat")
+                                Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(8.dp)); Text(appText(language, "Zaloguj przez Snapchat", "Sign in with Snapchat", "Iniciar sesión con Snapchat", "Войти через Snapchat"))
                             }
-                            Text("Połącz konto i synchronizuj rozmowy", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                            Text(appText(language, "Połącz konto i synchronizuj rozmowy", "Connect your account and sync chats", "Conecta tu cuenta y sincroniza chats", "Подключите аккаунт для синхронизации чатов"), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -152,28 +152,28 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
                         Text("KOSMITAAI", fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
-                        Text(if (accountName.isBlank()) "Asystent AI" else "Zalogowano: $accountName", color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                        Text(if (accountName.isBlank()) appText(language, "Asystent AI", "AI assistant", "Asistente de IA", "ИИ-ассистент") else appText(language, "Zalogowano: $accountName", "Signed in: $accountName", "Sesión: $accountName", "Вход выполнен: $accountName"), color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                     }
-                    IconButton(onClick = { screen = if (screen == "settings") "chat" else "settings" }) { Icon(Icons.Default.Settings, "Ustawienia") }
+                    IconButton(onClick = { screen = if (screen == "settings") "chat" else "settings" }) { Icon(Icons.Default.Settings, appText(language, "Ustawienia", "Settings", "Ajustes", "Настройки")) }
                 }
                 when (screen) {
                     "settings" -> {
                         Column(Modifier.fillMaxSize().padding(20.dp)) {
-                            Text("Ustawienia", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                            Text(appText(language, "Ustawienia", "Settings", "Ajustes", "Настройки"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(20.dp))
-                            Text("Wygląd", style = MaterialTheme.typography.titleMedium)
+                            Text(appText(language, "Wygląd", "Appearance", "Apariencia", "Внешний вид"), style = MaterialTheme.typography.titleMedium)
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                FilterChip(selected = dark, onClick = { dark = true; prefs.edit().putBoolean("dark", true).apply() }, label = { Text("🌙 Ciemny") })
-                                FilterChip(selected = !dark, onClick = { dark = false; prefs.edit().putBoolean("dark", false).apply() }, label = { Text("☀ Jasny") })
+                                FilterChip(selected = dark, onClick = { dark = true; prefs.edit().putBoolean("dark", true).apply() }, label = { Text(appText(language, "🌙 Ciemny", "🌙 Dark", "🌙 Oscuro", "🌙 Тёмная")) })
+                                FilterChip(selected = !dark, onClick = { dark = false; prefs.edit().putBoolean("dark", false).apply() }, label = { Text(appText(language, "☀ Jasny", "☀ Light", "☀ Claro", "☀ Светлая")) })
                             }
                             Spacer(Modifier.height(20.dp))
-                            Text("Język odpowiedzi", style = MaterialTheme.typography.titleMedium)
-                            listOf("pl" to "Polski", "en" to "English", "es" to "Español", "ru" to "Русский").forEach { (code, label) ->
-                                Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = language == code, onClick = { language = code; prefs.edit().putString("language", code).apply() }); Text(label) }
+                            Text(appText(language, "Język odpowiedzi", "App language", "Idioma de la aplicación", "Язык приложения"), style = MaterialTheme.typography.titleMedium)
+                            listOf("pl" to appText(language, "Polski", "Polish", "Polaco", "Польский"), "en" to appText(language, "English", "English", "Inglés", "Английский"), "es" to appText(language, "Español", "Spanish", "Español", "Испанский"), "ru" to appText(language, "Русский", "Russian", "Ruso", "Русский")).forEach { (code, label) ->
+                                Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = language == code, onClick = { language = code; prefs.edit().putString("app_language", code).apply() }); Text(label) }
                             }
                             HorizontalDivider(Modifier.padding(vertical = 18.dp))
-                            Text("Konto", style = MaterialTheme.typography.titleMedium)
-                            Text(if (accountName.isBlank()) "Korzystasz jako gość. Logowanie jest opcjonalne." else "Połączono: $accountName ($accountProvider)", color = colors.onSurfaceVariant)
+                            Text(appText(language, "Konto", "Account", "Cuenta", "Аккаунт"), style = MaterialTheme.typography.titleMedium)
+                            Text(if (accountName.isBlank()) appText(language, "Korzystasz jako gość. Logowanie jest opcjonalne.", "You are using guest mode. Sign-in is optional.", "Estás usando el modo invitado. Iniciar sesión es opcional.", "Вы используете гостевой режим. Вход необязателен.") else appText(language, "Połączono: $accountName ($accountProvider)", "Connected: $accountName ($accountProvider)", "Conectado: $accountName ($accountProvider)", "Подключено: $accountName ($accountProvider)"), color = colors.onSurfaceVariant)
                             Spacer(Modifier.height(12.dp))
                             OutlinedButton(onClick = {
                                 authLoading = true; error = ""
@@ -184,21 +184,21 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
                                         val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
                                         val result = CredentialManager.create(context).getCredential(activity, request)
                                         val credential = result.credential
-                                        if (credential !is CustomCredential || credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) throw Exception("Nie otrzymałem poprawnego tokenu Google.")
+                                        if (credential !is CustomCredential || credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) throw Exception(appText(language, "Nie otrzymałem poprawnego tokenu Google.", "I did not receive a valid Google token.", "No recibí un token válido de Google.", "Не удалось получить действительный токен Google."))
                                         val google = GoogleIdTokenCredential.createFrom(credential.data)
                                         val response = postJson("$BASE_URL/auth/google/complete", JSONObject().put("credential", google.idToken))
                                         saveAccount(response, "Google", prefs) { name, provider -> accountName = name; accountProvider = provider; accountToken = prefs.getString("account_token", "") ?: "" }
-                                        error = "Zalogowano przez Google!"
+                                        error = appText(language, "Zalogowano przez Google!", "Signed in with Google!", "¡Sesión iniciada con Google!", "Вход через Google выполнен!")
                                     } catch (e: Exception) { error = e.message ?: "Logowanie Google nie powiodło się." }
                                     finally { authLoading = false }
                                 }
                             }, modifier = Modifier.fillMaxWidth(), enabled = !authLoading) {
-                                Icon(Icons.Default.AccountCircle, null); Spacer(Modifier.width(8.dp)); Text(if (accountProvider == "Google") "Zalogowano przez Google" else "Zaloguj się przez Google")
+                                Icon(Icons.Default.AccountCircle, null); Spacer(Modifier.width(8.dp)); Text(if (accountProvider == "Google") appText(language, "Zalogowano przez Google", "Signed in with Google", "Sesión iniciada con Google", "Вход через Google выполнен") else appText(language, "Zaloguj się przez Google", "Sign in with Google", "Iniciar sesión con Google", "Войти через Google"))
                             }
-                            if (accountProvider.isNotBlank()) TextButton(onClick = { logout(prefs) { accountName = ""; accountProvider = ""; accountToken = "" } }) { Text("Wyloguj") }
+                            if (accountProvider.isNotBlank()) TextButton(onClick = { logout(prefs) { accountName = ""; accountProvider = ""; accountToken = "" } }) { Text(appText(language, "Wyloguj", "Log out", "Cerrar sesión", "Выйти")) }
                             if (error.isNotBlank()) Text(error, color = colors.primary, modifier = Modifier.padding(top = 12.dp))
                             Spacer(Modifier.height(12.dp))
-                            Text("Możesz korzystać z KosmitaAI bez konta. Snapchat jest dostępny również w panelu bocznym.", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                            Text(appText(language, "Możesz korzystać z KosmitaAI bez konta. Snapchat jest dostępny również w panelu bocznym.", "You can use KosmitaAI without an account. Snapchat is also available in the side menu.", "Puedes usar KosmitaAI sin una cuenta. Snapchat también está disponible en el menú lateral.", "KosmitaAI можно использовать без аккаунта. Snapchat также доступен в боковом меню."), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                     "history" -> {
@@ -209,21 +209,21 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
                                     val loaded = fetchNativeHistory(accountToken)
                                     historyItems.clear()
                                     historyItems.addAll(loaded)
-                                    syncStatus = "Historia zsynchronizowana"
-                                } catch (e: Exception) { syncStatus = e.message ?: "Nie udało się pobrać historii" }
+                                    syncStatus = appText(language, "Historia zsynchronizowana", "History synced", "Historial sincronizado", "История синхронизирована")
+                                } catch (e: Exception) { syncStatus = e.message ?: appText(language, "Nie udało się pobrać historii", "Could not load history", "No se pudo cargar el historial", "Не удалось загрузить историю") }
                                 finally { historyLoading = false }
                             } else {
                                 historyItems.clear()
-                                syncStatus = "Zaloguj się, aby zobaczyć rozmowy zsynchronizowane ze stroną."
+                                syncStatus = appText(language, "Zaloguj się, aby zobaczyć rozmowy zsynchronizowane ze stroną.", "Sign in to see chats synced with the website.", "Inicia sesión para ver los chats sincronizados con el sitio web.", "Войдите, чтобы увидеть чаты, синхронизированные с сайтом.")
                             }
                         }
                         Column(Modifier.fillMaxSize().padding(20.dp)) {
-                            Text("Historia rozmów", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                            Text(appText(language, "Historia rozmów", "Chat history", "Historial de chats", "История чатов"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                             Text(syncStatus, color = colors.onSurfaceVariant)
                             Spacer(Modifier.height(12.dp))
                             if (historyLoading) CircularProgressIndicator()
-                            else if (accountToken.isBlank()) Text("Połącz konto Google lub Snapchat, aby wyświetlić historię ze strony.", color = colors.onSurfaceVariant)
-                            else if (historyItems.isEmpty()) Text("Nie masz jeszcze zapisanych rozmów.", color = colors.onSurfaceVariant)
+                            else if (accountToken.isBlank()) Text(appText(language, "Połącz konto Google lub Snapchat, aby wyświetlić historię ze strony.", "Connect Google or Snapchat to view your website history.", "Conecta Google o Snapchat para ver el historial del sitio web.", "Подключите Google или Snapchat, чтобы увидеть историю с сайта."), color = colors.onSurfaceVariant)
+                            else if (historyItems.isEmpty()) Text(appText(language, "Nie masz jeszcze zapisanych rozmów.", "You have no saved chats yet.", "Todavía no tienes chats guardados.", "У вас пока нет сохранённых чатов."), color = colors.onSurfaceVariant)
                             else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 itemsIndexed(historyItems) { _, item ->
                                     Surface(onClick = {
@@ -241,7 +241,7 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
                                         screen = "chat"
                                     }, color = colors.surface, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(16.dp)) {
-                                            Text(item.title.ifBlank { "Nowa rozmowa" }, fontWeight = FontWeight.SemiBold)
+                                            Text(item.title.ifBlank { appText(language, "Nowa rozmowa", "New chat", "Nueva conversación", "Новый чат") }, fontWeight = FontWeight.SemiBold)
                                             Text(java.text.SimpleDateFormat("dd.MM.yyyy • HH:mm", java.util.Locale.getDefault()).format(java.util.Date(item.updated)), color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                                         }
                                     }
@@ -253,8 +253,8 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
                         if (messages.isEmpty()) {
                             Column(Modifier.weight(1f).fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                 Text("✦", color = colors.primary, style = MaterialTheme.typography.displayLarge)
-                                Text("Cześć! Jestem KosmitaAI", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                                Text("Napisz, w czym mogę Ci pomóc.", color = colors.onSurfaceVariant)
+                                Text(appText(language, "Cześć! Jestem KosmitaAI", "Hi! I'm KosmitaAI", "¡Hola! Soy KosmitaAI", "Привет! Я KosmitaAI"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                                Text(appText(language, "Napisz, w czym mogę Ci pomóc.", "Write how I can help you.", "Escribe cómo puedo ayudarte.", "Напишите, чем я могу помочь."), color = colors.onSurfaceVariant)
                             }
                         } else {
                             LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -269,20 +269,20 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
                                         }
                                     }
                                 }
-                                if (loading) item { Text("KosmitaAI pisze…", color = colors.primary) }
+                                if (loading) item { Text(appText(language, "KosmitaAI pisze…", "KosmitaAI is typing…", "KosmitaAI está escribiendo…", "KosmitaAI печатает…"), color = colors.primary) }
                             }
                             LaunchedEffect(messages.size, loading) { if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1) }
                         }
                         if (error.isNotBlank()) Text(error, color = colors.error, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                         Row(Modifier.fillMaxWidth().background(colors.surface).padding(10.dp), verticalAlignment = Alignment.Bottom) {
-                            OutlinedTextField(value = input, onValueChange = { input = it }, modifier = Modifier.weight(1f), placeholder = { Text("Napisz wiadomość…") }, maxLines = 5, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { if (input.isNotBlank() && !loading) { val p = input.trim(); input = ""; sendMessage(p, messages, language, prefs, scope, { loading = it }, { error = it }) } }))
+                            OutlinedTextField(value = input, onValueChange = { input = it }, modifier = Modifier.weight(1f), placeholder = { Text(appText(language, "Napisz wiadomość…", "Write a message…", "Escribe un mensaje…", "Напишите сообщение…")) }, maxLines = 5, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { if (input.isNotBlank() && !loading) { val p = input.trim(); input = ""; sendMessage(p, messages, "auto", prefs, scope, { loading = it }, { error = it }) } }))
                             Spacer(Modifier.width(8.dp))
                             Button(enabled = input.isNotBlank() && !loading, onClick = { val p = input.trim(); input = ""; sendMessage(p, messages, language, prefs, scope, { loading = it }, { error = it }) }, modifier = Modifier.height(56.dp)) { Text("➤") }
                         }
                         Row(Modifier.fillMaxWidth().background(colors.surface).padding(start = 16.dp, end = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("KosmitaAI • konto opcjonalne", color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                            Text(appText(language, "KosmitaAI • konto opcjonalne", "KosmitaAI • account optional", "KosmitaAI • cuenta opcional", "KosmitaAI • аккаунт необязателен"), color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                             Spacer(Modifier.weight(1f))
-                            TextButton(onClick = { conversationId = "chat-" + System.currentTimeMillis().toString(36); conversationTitle = "Nowa rozmowa"; prefs.edit().putString("active_conversation_id", conversationId).putString("active_conversation_title", conversationTitle).apply(); messages.clear(); prefs.edit().putString("messages", "[]").apply(); error = "" }) { Text("Nowy czat") }
+                            TextButton(onClick = { conversationId = "chat-" + System.currentTimeMillis().toString(36); conversationTitle = appText(language, "Nowa rozmowa", "New chat", "Nueva conversación", "Новый чат"); prefs.edit().putString("active_conversation_id", conversationId).putString("active_conversation_title", conversationTitle).apply(); messages.clear(); prefs.edit().putString("messages", "[]").apply(); error = "" }) { Text(appText(language, "Nowy czat", "New chat", "Nuevo chat", "Новый чат")) }
                         }
                     }
                 }
@@ -306,7 +306,7 @@ private suspend fun fetchNativeHistory(token: String): List<HistoryItem> = withC
             val row = rows.optJSONObject(i) ?: return@mapNotNull null
             val id = row.optString("id")
             if (id.isBlank() || id in deleted) return@mapNotNull null
-            HistoryItem(id, row.optString("title", "Nowa rozmowa"), row.optLong("updated", 0L), row.optJSONArray("contents") ?: JSONArray())
+            HistoryItem(id, row.optString("title", appText(language, "Nowa rozmowa", "New chat", "Nueva conversación", "Новый чат")), row.optLong("updated", 0L), row.optJSONArray("contents") ?: JSONArray())
         }.sortedByDescending { it.updated }
     } finally { c.disconnect() }
 }
@@ -316,9 +316,9 @@ private suspend fun syncNativeHistory(token: String, messages: List<ChatMessage>
     messages.takeLast(20).forEach { msg ->
         contents.put(JSONObject().put("role", if (msg.role == "user") "user" else "model").put("parts", JSONArray().put(JSONObject().put("text", msg.text))))
     }
-    val title = if ((conversationTitle == "Nowa rozmowa" || conversationTitle == "Rozmowa z aplikacji") && messages.any { it.role == "user" }) messages.first { it.role == "user" }.text.trim().replace("\\s+".toRegex(), " ").take(34) else conversationTitle
+    val title = if ((conversationTitle == appText(language, "Nowa rozmowa", "New chat", "Nueva conversación", "Новый чат") || conversationTitle == appText(language, "Rozmowa z aplikacji", "Chat from the app", "Conversación desde la aplicación", "Чат из приложения")) && messages.any { it.role == "user" }) messages.first { it.role == "user" }.text.trim().replace("\\s+".toRegex(), " ").take(34) else conversationTitle
     val updated = System.currentTimeMillis()
-    val conversation = JSONObject().put("id", conversationId).put("title", title.ifBlank { "Nowa rozmowa" }).put("contents", contents).put("updated", updated)
+    val conversation = JSONObject().put("id", conversationId).put("title", title.ifBlank { appText(language, "Nowa rozmowa", "New chat", "Nueva conversación", "Новый чат") }).put("contents", contents).put("updated", updated)
     val payload = JSONObject().put("conversations", JSONArray().put(conversation))
     val put = URL("$BASE_URL/conversations").openConnection() as HttpURLConnection
     try {
@@ -368,3 +368,7 @@ private fun sendMessage(prompt: String, messages: MutableList<ChatMessage>, lang
 private fun saveMessages(messages: List<ChatMessage>, prefs: android.content.SharedPreferences) {
     val a = JSONArray(); messages.takeLast(100).forEach { a.put(JSONObject().put("role", it.role).put("text", it.text)) }; prefs.edit().putString("messages", a.toString()).apply()
 }
+
+
+private fun appText(language: String, pl: String, en: String, es: String, ru: String): String =
+    when (language) { "en" -> en; "es" -> es; "ru" -> ru; else -> pl }
