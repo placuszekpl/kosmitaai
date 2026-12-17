@@ -6,6 +6,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -87,15 +89,15 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
     val colors = if (dark) darkColorScheme(
         primary = androidx.compose.ui.graphics.Color(0xFFB995FF),
         secondary = androidx.compose.ui.graphics.Color(0xFF9B75E8),
-        background = androidx.compose.ui.graphics.Color(0xFF111019),
-        surface = androidx.compose.ui.graphics.Color(0xFF1B1825),
+        background = Color(0xFF0D0A16),
+        surface = Color(0xFF191326),
         onSurface = androidx.compose.ui.graphics.Color(0xFFF8F5FF),
         onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFFD2CADF)
     ) else lightColorScheme(
         primary = androidx.compose.ui.graphics.Color(0xFF7543CF),
         secondary = androidx.compose.ui.graphics.Color(0xFF8957E5),
-        background = androidx.compose.ui.graphics.Color(0xFFF5F3FA),
-        surface = androidx.compose.ui.graphics.Color.White,
+        background = Color(0xFFF6F2FC),
+        surface = Color(0xFFFFFFFF),
         onSurface = androidx.compose.ui.graphics.Color(0xFF211B2B),
         onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFF51485F)
     )
@@ -146,30 +148,143 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
             drawerState = drawerState,
             gesturesEnabled = true,
             drawerContent = {
-                ModalDrawerSheet(modifier = Modifier.width(292.dp), drawerContainerColor = colors.surface) {
-                    Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                        Text("✦", color = colors.primary, style = MaterialTheme.typography.displaySmall)
-                        Text("KOSMITAAI", fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)
-                        Text(appText(language, "Twój asystent AI", "Your AI assistant", "Tu asistente de IA", "Ваш ИИ-помощник"), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    }
-                    HorizontalDivider()
-                    NavigationDrawerItem(label = { Text(appText(language, "Nowa rozmowa", "New chat", "Nueva conversación", "Новый чат")) }, selected = screen == "chat", icon = { Icon(Icons.Default.Add, null) }, onClick = { conversationId = "chat-" + System.currentTimeMillis().toString(36); conversationTitle = appText(language, "Nowa rozmowa", "New chat", "Nueva conversación", "Новый чат"); prefs.edit().putString("active_conversation_id", conversationId).putString("active_conversation_title", conversationTitle).apply(); messages.clear(); prefs.edit().putString("messages", "[]").apply(); screen = "chat"; scope.launch { drawerState.close() } }, modifier = Modifier.padding(horizontal = 12.dp))
-                    NavigationDrawerItem(label = { Text(appText(language, "Asystent AI", "AI assistant", "Asistente de IA", "ИИ-ассистент")) }, selected = screen == "chat", icon = { Icon(Icons.Default.Chat, null) }, onClick = { screen = "chat"; scope.launch { drawerState.close() } }, modifier = Modifier.padding(horizontal = 12.dp))
-                    NavigationDrawerItem(label = { Text(appText(language, "Historia rozmów", "Chat history", "Historial de chats", "История чатов")) }, selected = screen == "history", icon = { Icon(Icons.Default.History, null) }, onClick = { screen = "history"; scope.launch { drawerState.close() } }, modifier = Modifier.padding(horizontal = 12.dp))
-                    NavigationDrawerItem(label = { Text(appText(language, "Ustawienia", "Settings", "Ajustes", "Настройки")) }, selected = screen == "settings", icon = { Icon(Icons.Default.Settings, null) }, onClick = { screen = "settings"; scope.launch { drawerState.close() } }, modifier = Modifier.padding(horizontal = 12.dp))
-                    Spacer(Modifier.weight(1f))
-                    HorizontalDivider()
-                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                        Text(appText(language, "KONTO SNAPCHAT", "SNAPCHAT ACCOUNT", "CUENTA DE SNAPCHAT", "АККАУНТ SNAPCHAT"), color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(8.dp))
-                        if (accountProvider == "Snapchat") {
-                            Text(accountName.ifBlank { appText(language, "Połączono ze Snapchatem", "Connected to Snapchat", "Conectado a Snapchat", "Подключено к Snapchat") }, fontWeight = FontWeight.SemiBold)
-                            TextButton(onClick = { logout(prefs) { accountName = ""; accountProvider = ""; accountToken = "" } }) { Text(appText(language, "Wyloguj", "Log out", "Cerrar sesión", "Выйти")) }
-                        } else {
-                            FilledTonalButton(onClick = { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$BASE_URL/auth/snapchat/start"))) }, modifier = Modifier.fillMaxWidth(), enabled = !authLoading) {
-                                Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(8.dp)); Text(appText(language, "Zaloguj przez Snapchat", "Sign in with Snapchat", "Iniciar sesión con Snapchat", "Войти через Snapchat"))
+                ModalDrawerSheet(
+                    modifier = Modifier.width(304.dp),
+                    drawerContainerColor = colors.surface
+                ) {
+                    Column(
+                        Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 16.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(24.dp),
+                            color = Color.Transparent,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                Modifier.background(
+                                    Brush.linearGradient(listOf(Color(0xFF5930A8), Color(0xFF241642)))
+                                ).padding(20.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Surface(
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = Color.White.copy(alpha = 0.16f),
+                                        modifier = Modifier.size(48.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text("✦", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+                                        }
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    Column {
+                                        Text("KOSMITAAI", color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)
+                                        Text("GALAXY EDITION", color = Color(0xFFE0D2FF), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                Spacer(Modifier.height(16.dp))
+                                Text(
+                                    appText(language, "Twój kosmiczny asystent AI", "Your AI from another galaxy", "Tu asistente de otra galaxia", "Твой ИИ-помощник из другой галактики"),
+                                    color = Color.White.copy(alpha = 0.9f),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                if (accountName.isNotBlank()) {
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(accountName, color = Color(0xFFE0D2FF), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                                }
                             }
-                            Text(appText(language, "Połącz konto i synchronizuj rozmowy", "Connect your account and sync chats", "Conecta tu cuenta y sincroniza chats", "Подключите аккаунт для синхронизации чатов"), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Spacer(Modifier.height(20.dp))
+                        Text(
+                            appText(language, "PRZESTRZEŃ ROZMÓW", "CHAT SPACE", "ESPACIO DE CHAT", "ПРОСТРАНСТВО ЧАТА"),
+                            color = colors.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(start = 12.dp, bottom = 8.dp)
+                        )
+                        NavigationDrawerItem(
+                            label = { Text(appText(language, "Nowa rozmowa", "New chat", "Nueva conversación", "Новый чат"), fontWeight = FontWeight.SemiBold) },
+                            selected = false,
+                            icon = { Icon(Icons.Default.Add, null) },
+                            onClick = {
+                                conversationId = "chat-" + System.currentTimeMillis().toString(36)
+                                conversationTitle = appText(language, "Nowa rozmowa", "New chat", "Nueva conversación", "Новый чат")
+                                prefs.edit().putString("active_conversation_id", conversationId).putString("active_conversation_title", conversationTitle).apply()
+                                messages.clear()
+                                prefs.edit().putString("messages", "[]").apply()
+                                screen = "chat"
+                                scope.launch { drawerState.close() }
+                            },
+                            modifier = Modifier.padding(vertical = 3.dp),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                        NavigationDrawerItem(
+                            label = { Text(appText(language, "Asystent AI", "AI assistant", "Asistente de IA", "ИИ-ассистент")) },
+                            selected = screen == "chat" && messages.isNotEmpty(),
+                            icon = { Icon(Icons.Default.Chat, null) },
+                            onClick = { screen = "chat"; scope.launch { drawerState.close() } },
+                            modifier = Modifier.padding(vertical = 3.dp),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                        NavigationDrawerItem(
+                            label = { Text(appText(language, "Historia rozmów", "Chat history", "Historial de chats", "История чатов")) },
+                            selected = screen == "history",
+                            icon = { Icon(Icons.Default.History, null) },
+                            onClick = { screen = "history"; scope.launch { drawerState.close() } },
+                            modifier = Modifier.padding(vertical = 3.dp),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                        Spacer(Modifier.height(18.dp))
+                        Text(
+                            appText(language, "PREFERENCJE", "PREFERENCES", "PREFERENCIAS", "НАСТРОЙКИ"),
+                            color = colors.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(start = 12.dp, bottom = 8.dp)
+                        )
+                        NavigationDrawerItem(
+                            label = { Text(appText(language, "Ustawienia", "Settings", "Ajustes", "Настройки")) },
+                            selected = screen == "settings",
+                            icon = { Icon(Icons.Default.Settings, null) },
+                            onClick = { screen = "settings"; scope.launch { drawerState.close() } },
+                            modifier = Modifier.padding(vertical = 3.dp),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                        Spacer(Modifier.weight(1f))
+                        HorizontalDivider(color = colors.onSurface.copy(alpha = 0.08f))
+                        Spacer(Modifier.height(14.dp))
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = colors.background,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(Modifier.padding(14.dp)) {
+                                Text(
+                                    appText(language, "KONTO SNAPCHAT", "SNAPCHAT ACCOUNT", "CUENTA DE SNAPCHAT", "АККАУНТ SNAPCHAT"),
+                                    color = colors.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                if (accountProvider == "Snapchat") {
+                                    Text(accountName.ifBlank { appText(language, "Połączono ze Snapchatem", "Connected to Snapchat", "Conectado a Snapchat", "Подключено к Snapchat") }, fontWeight = FontWeight.SemiBold)
+                                    TextButton(onClick = { logout(prefs) { accountName = ""; accountProvider = ""; accountToken = "" } }) { Text(appText(language, "Wyloguj", "Log out", "Cerrar sesión", "Выйти")) }
+                                } else {
+                                    FilledTonalButton(
+                                        onClick = { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$BASE_URL/auth/snapchat/start"))) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        enabled = !authLoading
+                                    ) {
+                                        Icon(Icons.Default.CameraAlt, null)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(appText(language, "Zaloguj przez Snapchat", "Sign in with Snapchat", "Iniciar sesión con Snapchat", "Войти через Snapchat"))
+                                    }
+                                    Text(
+                                        appText(language, "Synchronizuj swoje rozmowy po połączeniu konta.", "Sync your chats after connecting an account.", "Sincroniza tus chats al conectar una cuenta.", "Синхронизируй чаты после подключения аккаунта."),
+                                        color = colors.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -281,10 +396,79 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
                     }
                     else -> {
                         if (messages.isEmpty()) {
-                            Column(Modifier.weight(1f).fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                Text("✦", color = colors.primary, style = MaterialTheme.typography.displayLarge)
-                                Text(appText(language, "Cześć! Jestem KosmitaAI", "Hi! I'm KosmitaAI", "¡Hola! Soy KosmitaAI", "Привет! Я KosmitaAI"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                                Text(appText(language, "Napisz, w czym mogę Ci pomóc.", "Write how I can help you.", "Escribe cómo puedo ayudarte.", "Напишите, чем я могу помочь."), color = colors.onSurfaceVariant)
+                            Column(
+                                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(28.dp),
+                                    color = Color.Transparent,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        Modifier.background(
+                                            Brush.linearGradient(listOf(Color(0xFF4C278F), Color(0xFF211536)))
+                                        ).padding(22.dp)
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(18.dp),
+                                            color = Color.White.copy(alpha = 0.14f),
+                                            modifier = Modifier.size(54.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text("✦", color = Color.White, style = MaterialTheme.typography.headlineLarge)
+                                            }
+                                        }
+                                        Spacer(Modifier.height(22.dp))
+                                        Text(
+                                            appText(language, "Witaj w swojej galaktyce.", "Welcome to your galaxy.", "Bienvenido a tu galaxia.", "Добро пожаловать в свою галактику."),
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.headlineMedium,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                        Spacer(Modifier.height(8.dp))
+                                        Text(
+                                            appText(language, "Jestem KosmitaAI. O czym dziś porozmawiamy?", "I'm KosmitaAI. What shall we talk about today?", "Soy KosmitaAI. ¿De qué hablamos hoy?", "Я KosmitaAI. О чём поговорим сегодня?"),
+                                            color = Color(0xFFE4D9F7),
+                                            style = MaterialTheme.typography.bodyLarge
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(24.dp))
+                                Text(
+                                    appText(language, "ZACZNIJ OD TEGO", "GET STARTED", "EMPIEZA AQUÍ", "НАЧНИ ОТСЮДА"),
+                                    color = colors.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(start = 4.dp, bottom = 10.dp)
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                    FilledTonalButton(
+                                        onClick = { input = appText(language, "Pomóż mi coś zaplanować", "Help me plan something", "Ayúdame a planear algo", "Помоги мне что-нибудь спланировать") },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text(appText(language, "✧ Zaplanuj", "✧ Plan", "✧ Planear", "✧ План"), maxLines = 1) }
+                                    FilledTonalButton(
+                                        onClick = { input = appText(language, "Wyjaśnij mi ciekawy temat", "Explain an interesting topic", "Explícame un tema interesante", "Объясни интересную тему") },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text(appText(language, "☄ Odkrywaj", "☄ Explore", "☄ Explorar", "☄ Узнать"), maxLines = 1) }
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                    OutlinedButton(
+                                        onClick = { screen = "history" },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text(appText(language, "Historia rozmów", "Chat history", "Historial", "История чатов"), maxLines = 1) }
+                                    OutlinedButton(
+                                        onClick = { screen = "settings" },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text(appText(language, "Ustawienia", "Settings", "Ajustes", "Настройки"), maxLines = 1) }
+                                }
+                                Spacer(Modifier.height(18.dp))
+                                Text(
+                                    appText(language, "Twoja przestrzeń do pytań, pomysłów i odkrywania.", "Your space for questions, ideas and discovery.", "Tu espacio para preguntas, ideas y descubrimientos.", "Твоё пространство для вопросов, идей и открытий."),
+                                    color = colors.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
                             }
                         } else {
                             LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
