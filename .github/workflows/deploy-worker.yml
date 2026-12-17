@@ -26,4 +26,11 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: e85d13354eedce65292de92e898a9d66
-          command: d1 migrations apply kocmitaai-db --remote && deploy
+          command: d1 migrations apply kocmitaai-db --remote --force
+
+      - name: Deploy Worker
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: e85d13354eedce65292de92e898a9d66
+          command: deploy
