@@ -437,14 +437,20 @@ async function answerYapperMessage(data, env) {
 
   // Odpowiedzi ustawione specjalnie przez właściciela KosmitaAI.
   // Zachowujemy tę samą, ręcznie ustawioną reakcję co na stronie.
-  const normalizedText = userText.toLowerCase().replace(/[?!.,;:]/g, "").replace(/\\s+/g, " ").trim();
-  if (normalizedText === "ile to 1+1") {
+  // Normalizacja sprawia, że wielkość liter, polskie znaki i interpunkcja nie mają znaczenia.
+  const plainText = userText
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9+]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (plainText === "ile to 1+1") {
     await sendYapperMessage(env, channelId,
       "przepraszam ale mój leniwy tworca nie chce ruszyc dupy i nie wiem", data.id);
     return;
   }
-  const plainText = normalizedText.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
-  if (plainText === "kto cie stworzyl") {
+  if (plainText === "kto cie stworzyl" || plainText === "kto sie stworzyl") {
     await sendYapperMessage(env, channelId, "@kosmitusoficial", data.id);
     return;
   }
