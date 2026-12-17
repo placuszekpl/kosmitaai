@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
@@ -83,8 +84,39 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
         }
     }
     val listState = rememberLazyListState()
-    val colors = if (dark) darkColorScheme(primary = androidx.compose.ui.graphics.Color(0xFFB995FF), secondary = androidx.compose.ui.graphics.Color(0xFF9B75E8), background = androidx.compose.ui.graphics.Color(0xFF111019), surface = androidx.compose.ui.graphics.Color(0xFF1B1825))
-        else lightColorScheme(primary = androidx.compose.ui.graphics.Color(0xFF7543CF), secondary = androidx.compose.ui.graphics.Color(0xFF8957E5), background = androidx.compose.ui.graphics.Color(0xFFF5F3FA), surface = androidx.compose.ui.graphics.Color.White)
+    val colors = if (dark) darkColorScheme(
+        primary = androidx.compose.ui.graphics.Color(0xFFB995FF),
+        secondary = androidx.compose.ui.graphics.Color(0xFF9B75E8),
+        background = androidx.compose.ui.graphics.Color(0xFF111019),
+        surface = androidx.compose.ui.graphics.Color(0xFF1B1825),
+        onSurface = androidx.compose.ui.graphics.Color(0xFFF8F5FF),
+        onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFFD2CADF)
+    ) else lightColorScheme(
+        primary = androidx.compose.ui.graphics.Color(0xFF7543CF),
+        secondary = androidx.compose.ui.graphics.Color(0xFF8957E5),
+        background = androidx.compose.ui.graphics.Color(0xFFF5F3FA),
+        surface = androidx.compose.ui.graphics.Color.White,
+        onSurface = androidx.compose.ui.graphics.Color(0xFF211B2B),
+        onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFF51485F)
+    )
+    val readableTypography = remember {
+        val base = Typography()
+        base.copy(
+            displayLarge = base.displayLarge.copy(fontSize = 48.sp),
+            displaySmall = base.displaySmall.copy(fontSize = 36.sp),
+            headlineMedium = base.headlineMedium.copy(fontSize = 27.sp),
+            headlineSmall = base.headlineSmall.copy(fontSize = 23.sp),
+            titleLarge = base.titleLarge.copy(fontSize = 22.sp),
+            titleMedium = base.titleMedium.copy(fontSize = 18.sp),
+            titleSmall = base.titleSmall.copy(fontSize = 16.sp),
+            bodyLarge = base.bodyLarge.copy(fontSize = 18.sp),
+            bodyMedium = base.bodyMedium.copy(fontSize = 16.sp),
+            bodySmall = base.bodySmall.copy(fontSize = 14.sp),
+            labelLarge = base.labelLarge.copy(fontSize = 15.sp),
+            labelMedium = base.labelMedium.copy(fontSize = 14.sp),
+            labelSmall = base.labelSmall.copy(fontSize = 13.sp)
+        )
+    }
 
     LaunchedEffect(accountToken, messages.size, conversationId) {
         if (accountToken.isNotBlank() && messages.isNotEmpty()) {
@@ -109,7 +141,7 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
         }
     }
 
-    MaterialTheme(colorScheme = colors) {
+    MaterialTheme(colorScheme = colors, typography = readableTypography) {
         ModalNavigationDrawer(
             drawerState = drawerState,
             gesturesEnabled = true,
