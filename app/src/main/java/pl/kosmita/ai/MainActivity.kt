@@ -88,10 +88,8 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
             try {
                 syncNativeHistory(accountToken, messages, prefs)
                 val restored = JSONArray(prefs.getString("messages", "[]") ?: "[]")
-                if (restored.length() > messages.size) {
-                    messages.clear()
-                    for (i in 0 until restored.length()) { val item = restored.getJSONObject(i); messages.add(ChatMessage(item.optString("role", "assistant"), item.optString("text", ""))) }
-                }
+                messages.clear()
+                for (i in 0 until restored.length()) { val item = restored.getJSONObject(i); messages.add(ChatMessage(item.optString("role", "assistant"), item.optString("text", ""))) }
                 syncStatus = "Historia zsynchronizowana"
             } catch (e: Exception) {
                 syncStatus = "Błąd synchronizacji: ${e.message ?: "spróbuj ponownie"}"
