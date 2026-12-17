@@ -39,6 +39,7 @@ import java.net.URL
 private const val BASE_URL = "https://kosmitaai.mazurkazimierz17.workers.dev"
 private const val API_URL = "$BASE_URL/chat"
 data class ChatMessage(val role: String, val text: String)
+data class HistoryItem(val id: String, val title: String, val updated: Long, val contents: JSONArray)
 
 class MainActivity : ComponentActivity() {
     var incomingSnapCode by mutableStateOf<String?>(null)
@@ -68,6 +69,10 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
     var accountProvider by remember { mutableStateOf(prefs.getString("account_provider", "") ?: "") }
     var accountToken by remember { mutableStateOf(prefs.getString("account_token", "") ?: "") }
     var syncStatus by remember { mutableStateOf("Historia lokalna") }
+    var conversationId by remember { mutableStateOf(prefs.getString("active_conversation_id", "native-main") ?: "native-main") }
+    var conversationTitle by remember { mutableStateOf(prefs.getString("active_conversation_title", "Rozmowa z aplikacji") ?: "Rozmowa z aplikacji") }
+    val historyItems = remember { mutableStateListOf<HistoryItem>() }
+    var historyLoading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     LaunchedEffect(drawerOpen) { if (drawerOpen) drawerState.open() else drawerState.close() }
@@ -83,13 +88,10 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
     val colors = if (dark) darkColorScheme(primary = androidx.compose.ui.graphics.Color(0xFFB995FF), secondary = androidx.compose.ui.graphics.Color(0xFF9B75E8), background = androidx.compose.ui.graphics.Color(0xFF111019), surface = androidx.compose.ui.graphics.Color(0xFF1B1825))
         else lightColorScheme(primary = androidx.compose.ui.graphics.Color(0xFF7543CF), secondary = androidx.compose.ui.graphics.Color(0xFF8957E5), background = androidx.compose.ui.graphics.Color(0xFFF5F3FA), surface = androidx.compose.ui.graphics.Color.White)
 
-    LaunchedEffect(accountToken, messages.size) {
+    LaunchedEffect(accountToken, messages.size, conversationId) {
         if (accountToken.isNotBlank()) {
             try {
-                syncNativeHistory(accountToken, messages, prefs)
-                val restored = JSONArray(prefs.getString("messages", "[]") ?: "[]")
-                messages.clear()
-                for (i in 0 until restored.length()) { val item = restored.getJSONObject(i); messages.add(ChatMessage(item.optString("role", "assistant"), item.optString("text", ""))) }
+                syncNativeHistory(accountToken, messages, prefs, conversationId, conversationTitle)
                 syncStatus = "Historia zsynchronizowana"
             } catch (e: Exception) {
                 syncStatus = "Błąd synchronizacji: ${e.message ?: "spróbuj ponownie"}"
@@ -121,7 +123,7 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
                         Text("Twój asystent AI", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                     HorizontalDivider()
-                    NavigationDrawerItem(label = { Text("Nowa rozmowa") }, selected = screen == "chat", icon = { Icon(Icons.Default.Add, null) }, onClick = { screen = "chat"; messages.clear(); prefs.edit().putString("messages", "[]").apply(); drawerOpen = false }, modifier = Modifier.padding(horizontal = 12.dp))
+                    NavigationDrawerItem(label = { Text("Nowa rozmowa") }, selected = screen == "chat", icon = { Icon(Icons.Default.Add, null) }, onClick = { conversationId = "chat-" + System.currentTimeMillis().toString(36); conversationTitle = "Nowa rozmowa"; prefs.edit().putString("active_conversation_id", conversationId).putString("active_conversation_title", conversationTitle).apply(); messages.clear(); prefs.edit().putString("messages", "[]").apply(); screen = "chat"; drawerOpen = false }, modifier = Modifier.padding(horizontal = 12.dp))
                     NavigationDrawerItem(label = { Text("Asystent AI") }, selected = screen == "chat", icon = { Icon(Icons.Default.Chat, null) }, onClick = { screen = "chat"; drawerOpen = false }, modifier = Modifier.padding(horizontal = 12.dp))
                     NavigationDrawerItem(label = { Text("Historia rozmów") }, selected = screen == "history", icon = { Icon(Icons.Default.History, null) }, onClick = { screen = "history"; drawerOpen = false }, modifier = Modifier.padding(horizontal = 12.dp))
                     NavigationDrawerItem(label = { Text("Ustawienia") }, selected = screen == "settings", icon = { Icon(Icons.Default.Settings, null) }, onClick = { screen = "settings"; drawerOpen = false }, modifier = Modifier.padding(horizontal = 12.dp))
@@ -200,11 +202,51 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
                         }
                     }
                     "history" -> {
+                        LaunchedEffect(accountToken) {
+                            if (accountToken.isNotBlank()) {
+                                historyLoading = true
+                                try {
+                                    val loaded = fetchNativeHistory(accountToken)
+                                    historyItems.clear()
+                                    historyItems.addAll(loaded)
+                                    syncStatus = "Historia zsynchronizowana"
+                                } catch (e: Exception) { syncStatus = e.message ?: "Nie udało się pobrać historii" }
+                                finally { historyLoading = false }
+                            } else {
+                                historyItems.clear()
+                                syncStatus = "Zaloguj się, aby zobaczyć rozmowy zsynchronizowane ze stroną."
+                            }
+                        }
                         Column(Modifier.fillMaxSize().padding(20.dp)) {
                             Text("Historia rozmów", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                             Text(syncStatus, color = colors.onSurfaceVariant)
                             Spacer(Modifier.height(12.dp))
-                            messages.forEach { Text((if (it.role == "user") "Ty: " else "KosmitaAI: ") + it.text.take(120), modifier = Modifier.padding(vertical = 6.dp)) }
+                            if (historyLoading) CircularProgressIndicator()
+                            else if (accountToken.isBlank()) Text("Połącz konto Google lub Snapchat, aby wyświetlić historię ze strony.", color = colors.onSurfaceVariant)
+                            else if (historyItems.isEmpty()) Text("Nie masz jeszcze zapisanych rozmów.", color = colors.onSurfaceVariant)
+                            else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                itemsIndexed(historyItems) { _, item ->
+                                    Surface(onClick = {
+                                        conversationId = item.id
+                                        conversationTitle = item.title
+                                        prefs.edit().putString("active_conversation_id", item.id).putString("active_conversation_title", item.title).apply()
+                                        messages.clear()
+                                        for (i in 0 until item.contents.length()) {
+                                            val msg = item.contents.optJSONObject(i) ?: continue
+                                            val parts = msg.optJSONArray("parts")
+                                            val text = if (parts != null) (0 until parts.length()).joinToString("\\n") { parts.optJSONObject(it)?.optString("text", "") ?: "" } else msg.optString("content", "")
+                                            messages.add(ChatMessage(if (msg.optString("role") == "user") "user" else "assistant", text))
+                                        }
+                                        saveMessages(messages, prefs)
+                                        screen = "chat"
+                                    }, color = colors.surface, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                                        Column(Modifier.padding(16.dp)) {
+                                            Text(item.title.ifBlank { "Nowa rozmowa" }, fontWeight = FontWeight.SemiBold)
+                                            Text(java.text.SimpleDateFormat("dd.MM.yyyy • HH:mm", java.util.Locale.getDefault()).format(java.util.Date(item.updated)), color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                     else -> {
@@ -240,7 +282,7 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
                         Row(Modifier.fillMaxWidth().background(colors.surface).padding(start = 16.dp, end = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("KosmitaAI • konto opcjonalne", color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                             Spacer(Modifier.weight(1f))
-                            TextButton(onClick = { messages.clear(); prefs.edit().putString("messages", "[]").apply(); error = "" }) { Text("Nowy czat") }
+                            TextButton(onClick = { conversationId = "chat-" + System.currentTimeMillis().toString(36); conversationTitle = "Nowa rozmowa"; prefs.edit().putString("active_conversation_id", conversationId).putString("active_conversation_title", conversationTitle).apply(); messages.clear(); prefs.edit().putString("messages", "[]").apply(); error = "" }) { Text("Nowy czat") }
                         }
                     }
                 }
@@ -249,58 +291,48 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
     }
 }
 
-private suspend fun syncNativeHistory(token: String, messages: List<ChatMessage>, prefs: android.content.SharedPreferences) = withContext(Dispatchers.IO) {
-    val headersToken = token
-    val current = JSONArray()
-    messages.takeLast(20).forEach { current.put(JSONObject().put("role", it.role).put("content", it.text)) }
-    val localUpdated = prefs.getLong("native_history_updated", 0L)
-    val get = URL("$BASE_URL/conversations").openConnection() as HttpURLConnection
-    val remoteConversation: JSONObject?
+private suspend fun fetchNativeHistory(token: String): List<HistoryItem> = withContext(Dispatchers.IO) {
+    val c = URL("$BASE_URL/conversations").openConnection() as HttpURLConnection
     try {
-        get.requestMethod = "GET"; get.connectTimeout = 15000; get.readTimeout = 20000
-        get.setRequestProperty("Authorization", "Bearer $headersToken")
-        val status = get.responseCode
-        val stream = if (status in 200..299) get.inputStream else get.errorStream
+        c.requestMethod = "GET"; c.connectTimeout = 15000; c.readTimeout = 20000
+        c.setRequestProperty("Authorization", "Bearer $token")
+        val status = c.responseCode
+        val stream = if (status in 200..299) c.inputStream else c.errorStream
         val data = JSONObject(stream.bufferedReader().use { it.readText() })
         if (status !in 200..299) throw Exception(data.optString("error", "Pobieranie historii nie powiodło się"))
+        val deleted = (data.optJSONArray("deletedIds") ?: JSONArray()).let { ids -> (0 until ids.length()).map { ids.optString(it) }.toSet() }
         val rows = data.optJSONArray("conversations") ?: JSONArray()
-        var found: JSONObject? = null
-        for (i in 0 until rows.length()) {
-            val row = rows.optJSONObject(i)
-            if (row?.optString("id") == "native-main") { found = row; break }
-        }
-        remoteConversation = found
-    } finally { get.disconnect() }
-
-    val remoteUpdated = remoteConversation?.optLong("updated", 0L) ?: 0L
-    val useRemote = remoteConversation != null && remoteUpdated > localUpdated
-    val contents = if (useRemote) remoteConversation!!.optJSONArray("contents") ?: JSONArray() else current
-    if (useRemote) {
-        val restored = JSONArray()
-        for (i in 0 until contents.length()) {
-            val item = contents.optJSONObject(i) ?: continue
-            restored.put(JSONObject().put("role", item.optString("role", "assistant")).put("text", item.optString("content", "")))
-        }
-        prefs.edit().putString("messages", restored.toString()).putLong("native_history_updated", remoteUpdated).apply()
-    } else {
-        val updated = maxOf(System.currentTimeMillis(), localUpdated + 1)
-        val conversation = JSONObject().put("id", "native-main").put("title", messages.firstOrNull { it.role == "user" }?.text?.take(34) ?: "Rozmowa z aplikacji").put("contents", current).put("updated", updated)
-        val list = JSONArray().put(conversation)
-        val put = URL("$BASE_URL/conversations").openConnection() as HttpURLConnection
-        try {
-            put.requestMethod = "PUT"; put.connectTimeout = 15000; put.readTimeout = 20000; put.doOutput = true
-            put.setRequestProperty("Authorization", "Bearer $headersToken")
-            put.setRequestProperty("Content-Type", "application/json")
-            put.outputStream.use { it.write(JSONObject().put("conversations", list).toString().toByteArray(Charsets.UTF_8)) }
-            val status = put.responseCode
-            val stream = if (status in 200..299) put.inputStream else put.errorStream
-            val data = JSONObject(stream.bufferedReader().use { it.readText() })
-            if (status !in 200..299) throw Exception(data.optString("error", "Zapisywanie historii nie powiodło się"))
-            prefs.edit().putLong("native_history_updated", updated).apply()
-        } finally { put.disconnect() }
-    }
+        (0 until rows.length()).mapNotNull { i ->
+            val row = rows.optJSONObject(i) ?: return@mapNotNull null
+            val id = row.optString("id")
+            if (id.isBlank() || id in deleted) return@mapNotNull null
+            HistoryItem(id, row.optString("title", "Nowa rozmowa"), row.optLong("updated", 0L), row.optJSONArray("contents") ?: JSONArray())
+        }.sortedByDescending { it.updated }
+    } finally { c.disconnect() }
 }
 
+private suspend fun syncNativeHistory(token: String, messages: List<ChatMessage>, prefs: android.content.SharedPreferences, conversationId: String, conversationTitle: String) = withContext(Dispatchers.IO) {
+    val contents = JSONArray()
+    messages.takeLast(20).forEach { msg ->
+        contents.put(JSONObject().put("role", if (msg.role == "user") "user" else "model").put("parts", JSONArray().put(JSONObject().put("text", msg.text))))
+    }
+    val title = if (conversationTitle == "Nowa rozmowa" && messages.any { it.role == "user" }) messages.first { it.role == "user" }.text.trim().take(34) else conversationTitle
+    val updated = System.currentTimeMillis()
+    val conversation = JSONObject().put("id", conversationId).put("title", title.ifBlank { "Nowa rozmowa" }).put("contents", contents).put("updated", updated)
+    val payload = JSONObject().put("conversations", JSONArray().put(conversation))
+    val put = URL("$BASE_URL/conversations").openConnection() as HttpURLConnection
+    try {
+        put.requestMethod = "PUT"; put.connectTimeout = 15000; put.readTimeout = 20000; put.doOutput = true
+        put.setRequestProperty("Authorization", "Bearer $token")
+        put.setRequestProperty("Content-Type", "application/json")
+        put.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+        val status = put.responseCode
+        val stream = if (status in 200..299) put.inputStream else put.errorStream
+        val data = JSONObject(stream.bufferedReader().use { it.readText() })
+        if (status !in 200..299) throw Exception(data.optString("error", "Zapisywanie historii nie powiodło się"))
+        prefs.edit().putLong("native_history_updated", updated).putString("active_conversation_title", title).apply()
+    } finally { put.disconnect() }
+}
 private suspend fun getJson(url: String): JSONObject = withContext(Dispatchers.IO) {
     val c = URL(url).openConnection() as HttpURLConnection
     try { c.connectTimeout = 15000; c.readTimeout = 20000; val status = c.responseCode; val stream = if (status in 200..299) c.inputStream else c.errorStream; val data = JSONObject(stream.bufferedReader().use { it.readText() }); if (status !in 200..299) throw Exception(data.optString("error", "Błąd serwera ($status)")); data } finally { c.disconnect() }
