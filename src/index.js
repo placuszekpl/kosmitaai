@@ -109,6 +109,31 @@ async function finishSnapAuth(request, env, cors) {
   return json({ token: sessionToken, expiresAt, user: { id, displayName, avatar } }, 200, cors);
 }
 
+
+async function createNativeSnapTransfer(request, env, cors) {
+  const user = await requireUser(request, env);
+  if (!user) return json({ error: "Sesja Snapchat jest nieprawidłowa." }, 401, cors);
+  const bearer = request.headers.get("Authorization") || "";
+  const sessionToken = bearer.slice(7).trim();
+  const code = randomToken(24);
+  await env.DB.prepare("INSERT INTO snap_native_transfers (code_hash, session_token, expires_at) VALUES (?, ?, ?)")
+    .bind(await sha256(code), sessionToken, Date.now() + 2 * 60 * 1000).run();
+  return json({ code, expiresIn: 120 }, 200, cors);
+}
+async function exchangeNativeSnapTransfer(request, env, cors) {
+  const body = await request.json().catch(() => ({}));
+  const code = typeof body.code === "string" ? body.code : "";
+  if (!code || code.length > 256) return json({ error: "Nieprawidłowy kod logowania." }, 400, cors);
+  const hash = await sha256(code);
+  const row = await env.DB.prepare("SELECT session_token FROM snap_native_transfers WHERE code_hash=? AND expires_at>?")
+    .bind(hash, Date.now()).first();
+  if (!row?.session_token) return json({ error: "Kod logowania wygasł lub został już użyty." }, 401, cors);
+  await env.DB.prepare("DELETE FROM snap_native_transfers WHERE code_hash=?").bind(hash).run();
+  const user = await requireUser(new Request("https://local.invalid", { headers: { Authorization: "Bearer " + row.session_token } }), env);
+  if (!user) return json({ error: "Sesja konta wygasła." }, 401, cors);
+  return json({ token: row.session_token, user: { id: user.id, displayName: user.display_name, avatar: user.avatar || "" } }, 200, cors);
+}
+
 async function finishGoogleAuth(request, env, cors) {
   if (!env.GOOGLE_CLIENT_ID) return json({ error: "Logowanie Google nie jest jeszcze skonfigurowane na serwerze." }, 503, cors);
   const body = await request.json().catch(() => ({}));
@@ -593,6 +618,8 @@ export default {
       if (url.pathname === "/auth/google/complete" && request.method === "POST") return await finishGoogleAuth(request, env, cors);
       if (url.pathname === "/auth/snapchat/start" && request.method === "GET") return await startSnapAuth(env);
       if (url.pathname === "/auth/snapchat/complete" && request.method === "POST") return await finishSnapAuth(request, env, cors);
+      if (url.pathname === "/auth/snapchat/native-transfer" && request.method === "POST") return await createNativeSnapTransfer(request, env, cors);
+      if (url.pathname === "/auth/snapchat/native-exchange" && request.method === "POST") return await exchangeNativeSnapTransfer(request, env, cors);
       if (url.pathname === "/auth/logout" && request.method === "POST") return await logoutRoute(request, env, cors);
       if (url.pathname === "/conversations" && request.method === "GET") return await listConversationsRoute(request, env, cors);
       if (url.pathname === "/conversations" && request.method === "PUT") return await saveConversationsRoute(request, env, cors);
