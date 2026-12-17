@@ -60,7 +60,6 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
     var dark by remember { mutableStateOf(prefs.getBoolean("dark", true)) }
     var language by remember { mutableStateOf(prefs.getString("app_language", "pl") ?: "pl") }
     var screen by remember { mutableStateOf("chat") }
-    var drawerOpen by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var authLoading by remember { mutableStateOf(false) }
@@ -75,7 +74,6 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
     var historyLoading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
-    LaunchedEffect(drawerOpen) { if (drawerOpen) drawerState.open() else drawerState.close() }
     val messages = remember {
         mutableStateListOf<ChatMessage>().apply {
             try {
@@ -123,10 +121,10 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
                         Text(appText(language, "Twój asystent AI", "Your AI assistant", "Tu asistente de IA", "Ваш ИИ-помощник"), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                     HorizontalDivider()
-                    NavigationDrawerItem(label = { Text(appText(language, "Nowa rozmowa", "New chat", "Nueva conversación", "Новый чат")) }, selected = screen == "chat", icon = { Icon(Icons.Default.Add, null) }, onClick = { conversationId = "chat-" + System.currentTimeMillis().toString(36); conversationTitle = appText(language, "Nowa rozmowa", "New chat", "Nueva conversación", "Новый чат"); prefs.edit().putString("active_conversation_id", conversationId).putString("active_conversation_title", conversationTitle).apply(); messages.clear(); prefs.edit().putString("messages", "[]").apply(); screen = "chat"; drawerOpen = false }, modifier = Modifier.padding(horizontal = 12.dp))
-                    NavigationDrawerItem(label = { Text(appText(language, "Asystent AI", "AI assistant", "Asistente de IA", "ИИ-ассистент")) }, selected = screen == "chat", icon = { Icon(Icons.Default.Chat, null) }, onClick = { screen = "chat"; drawerOpen = false }, modifier = Modifier.padding(horizontal = 12.dp))
-                    NavigationDrawerItem(label = { Text(appText(language, "Historia rozmów", "Chat history", "Historial de chats", "История чатов")) }, selected = screen == "history", icon = { Icon(Icons.Default.History, null) }, onClick = { screen = "history"; drawerOpen = false }, modifier = Modifier.padding(horizontal = 12.dp))
-                    NavigationDrawerItem(label = { Text(appText(language, "Ustawienia", "Settings", "Ajustes", "Настройки")) }, selected = screen == "settings", icon = { Icon(Icons.Default.Settings, null) }, onClick = { screen = "settings"; drawerOpen = false }, modifier = Modifier.padding(horizontal = 12.dp))
+                    NavigationDrawerItem(label = { Text(appText(language, "Nowa rozmowa", "New chat", "Nueva conversación", "Новый чат")) }, selected = screen == "chat", icon = { Icon(Icons.Default.Add, null) }, onClick = { conversationId = "chat-" + System.currentTimeMillis().toString(36); conversationTitle = appText(language, "Nowa rozmowa", "New chat", "Nueva conversación", "Новый чат"); prefs.edit().putString("active_conversation_id", conversationId).putString("active_conversation_title", conversationTitle).apply(); messages.clear(); prefs.edit().putString("messages", "[]").apply(); screen = "chat"; scope.launch { drawerState.close() } }, modifier = Modifier.padding(horizontal = 12.dp))
+                    NavigationDrawerItem(label = { Text(appText(language, "Asystent AI", "AI assistant", "Asistente de IA", "ИИ-ассистент")) }, selected = screen == "chat", icon = { Icon(Icons.Default.Chat, null) }, onClick = { screen = "chat"; scope.launch { drawerState.close() } }, modifier = Modifier.padding(horizontal = 12.dp))
+                    NavigationDrawerItem(label = { Text(appText(language, "Historia rozmów", "Chat history", "Historial de chats", "История чатов")) }, selected = screen == "history", icon = { Icon(Icons.Default.History, null) }, onClick = { screen = "history"; scope.launch { drawerState.close() } }, modifier = Modifier.padding(horizontal = 12.dp))
+                    NavigationDrawerItem(label = { Text(appText(language, "Ustawienia", "Settings", "Ajustes", "Настройки")) }, selected = screen == "settings", icon = { Icon(Icons.Default.Settings, null) }, onClick = { screen = "settings"; scope.launch { drawerState.close() } }, modifier = Modifier.padding(horizontal = 12.dp))
                     Spacer(Modifier.weight(1f))
                     HorizontalDivider()
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
@@ -147,7 +145,7 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
         ) {
             Column(Modifier.fillMaxSize().background(colors.background).navigationBarsPadding().imePadding()) {
                 Row(Modifier.fillMaxWidth().background(colors.surface).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { drawerOpen = true }) { Icon(Icons.Default.Menu, "Menu") }
+                    IconButton(onClick = { scope.launch { drawerState.open() } }) { Icon(Icons.Default.Menu, "Otwórz menu") }
                     Text("✦", color = colors.primary, style = MaterialTheme.typography.headlineSmall)
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
