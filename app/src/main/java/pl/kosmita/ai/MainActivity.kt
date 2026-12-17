@@ -277,7 +277,7 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
                         Row(Modifier.fillMaxWidth().background(colors.surface).padding(10.dp), verticalAlignment = Alignment.Bottom) {
                             OutlinedTextField(value = input, onValueChange = { input = it }, modifier = Modifier.weight(1f), placeholder = { Text(appText(language, "Napisz wiadomość…", "Write a message…", "Escribe un mensaje…", "Напишите сообщение…")) }, maxLines = 5, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { if (input.isNotBlank() && !loading) { val p = input.trim(); input = ""; sendMessage(p, messages, "auto", prefs, scope, { loading = it }, { error = it }) } }))
                             Spacer(Modifier.width(8.dp))
-                            Button(enabled = input.isNotBlank() && !loading, onClick = { val p = input.trim(); input = ""; sendMessage(p, messages, language, prefs, scope, { loading = it }, { error = it }) }, modifier = Modifier.height(56.dp)) { Text("➤") }
+                            Button(enabled = input.isNotBlank() && !loading, onClick = { val p = input.trim(); input = ""; sendMessage(p, messages, "auto", prefs, scope, { loading = it }, { error = it }) }, modifier = Modifier.height(56.dp)) { Text("➤") }
                         }
                         Row(Modifier.fillMaxWidth().background(colors.surface).padding(start = 16.dp, end = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(appText(language, "KosmitaAI • konto opcjonalne", "KosmitaAI • account optional", "KosmitaAI • cuenta opcional", "KosmitaAI • аккаунт необязателен"), color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
@@ -351,18 +351,57 @@ private fun logout(prefs: android.content.SharedPreferences, done: () -> Unit) {
     prefs.edit().remove("account_token").remove("account_name").remove("account_provider").apply(); done()
 }
 private fun sendMessage(prompt: String, messages: MutableList<ChatMessage>, language: String, prefs: android.content.SharedPreferences, scope: kotlinx.coroutines.CoroutineScope, setLoading: (Boolean) -> Unit, setError: (String) -> Unit) {
-    messages.add(ChatMessage("user", prompt)); saveMessages(messages, prefs); val requestMessages = messages.takeLast(20).toList(); setLoading(true); setError("")
+    if (prompt.isBlank()) return
+    // Snapshot the conversation before starting network work so every send is independent.
+    messages.add(ChatMessage("user", prompt.trim()))
+    saveMessages(messages, prefs)
+    val requestMessages = messages.takeLast(20).toList()
+    setLoading(true)
+    setError("")
     scope.launch {
         try {
             val answer = withContext(Dispatchers.IO) {
                 val contents = JSONArray()
-                requestMessages.forEach { contents.put(JSONObject().put("role", it.role).put("content", it.text)) }
-                val body = JSONObject().put("contents", contents).put("language", language).put("personality", "friendly")
-                val c = URL(API_URL).openConnection() as HttpURLConnection
-                try { c.requestMethod = "POST"; c.connectTimeout = 20000; c.readTimeout = 60000; c.doOutput = true; c.setRequestProperty("Content-Type", "application/json; charset=utf-8"); c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }; val status = c.responseCode; val stream = if (status in 200..299) c.inputStream else c.errorStream; val response = JSONObject(stream.bufferedReader().use { it.readText() }); if (status !in 200..299) throw Exception(response.optString("error", "Błąd serwera ($status)")); response.optString("text").takeIf { it.isNotBlank() } ?: throw Exception("AI zwróciło pustą odpowiedź.") } finally { c.disconnect() }
+                requestMessages.forEach { message ->
+                    contents.put(JSONObject()
+                        .put("role", if (message.role == "assistant") "assistant" else "user")
+                        .put("content", message.text))
+                }
+                val body = JSONObject()
+                    .put("contents", contents)
+                    .put("language", if (language in listOf("pl", "en", "es", "ru")) language else "auto")
+                    .put("personality", "friendly")
+                val connection = (URL(API_URL).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 20000
+                    readTimeout = 60000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                }
+                try {
+                    connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                    val status = connection.responseCode
+                    val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                    val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    val response = runCatching { JSONObject(raw) }.getOrElse {
+                        throw Exception("Serwer zwrócił nieprawidłową odpowiedź (HTTP $status).")
+                    }
+                    if (status !in 200..299) {
+                        throw Exception(response.optString("error").ifBlank { "Błąd serwera (HTTP $status)." })
+                    }
+                    response.optString("text").takeIf { it.isNotBlank() }
+                        ?: throw Exception("AI nie zwróciło odpowiedzi. Spróbuj ponownie.")
+                } finally {
+                    connection.disconnect()
+                }
             }
-            messages.add(ChatMessage("assistant", answer)); saveMessages(messages, prefs)
-        } catch (e: Exception) { setError(e.message ?: "Nie udało się połączyć z KosmitaAI.") } finally { setLoading(false) }
+            messages.add(ChatMessage("assistant", answer))
+            saveMessages(messages, prefs)
+        } catch (e: Exception) {
+            setError(e.message ?: "Nie udało się połączyć z KosmitaAI. Spróbuj ponownie.")
+        } finally {
+            setLoading(false)
+        }
     }
 }
 private fun saveMessages(messages: List<ChatMessage>, prefs: android.content.SharedPreferences) {
