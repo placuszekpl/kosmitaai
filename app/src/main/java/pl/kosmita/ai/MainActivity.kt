@@ -167,7 +167,7 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
                                 FilterChip(selected = !dark, onClick = { dark = false; prefs.edit().putBoolean("dark", false).apply() }, label = { Text(appText(language, "☀ Jasny", "☀ Light", "☀ Claro", "☀ Светлая")) })
                             }
                             Spacer(Modifier.height(20.dp))
-                            Text(appText(language, "Język odpowiedzi", "App language", "Idioma de la aplicación", "Язык приложения"), style = MaterialTheme.typography.titleMedium)
+                            Text(appText(language, "Język aplikacji", "App language", "Idioma de la aplicación", "Язык приложения"), style = MaterialTheme.typography.titleMedium)
                             listOf("pl" to appText(language, "Polski", "Polish", "Polaco", "Польский"), "en" to appText(language, "English", "English", "Inglés", "Английский"), "es" to appText(language, "Español", "Spanish", "Español", "Испанский"), "ru" to appText(language, "Русский", "Russian", "Ruso", "Русский")).forEach { (code, label) ->
                                 Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = language == code, onClick = { language = code; prefs.edit().putString("app_language", code).apply() }); Text(label) }
                             }
@@ -263,7 +263,7 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
                                         Surface(color = if (mine) colors.primary.copy(alpha = .18f) else colors.surface, shape = RoundedCornerShape(18.dp), tonalElevation = 1.dp, modifier = Modifier.widthIn(max = 340.dp)) {
                                             Column(Modifier.padding(14.dp)) {
-                                                Text(if (mine) "TY" else "KOSMITAAI", color = colors.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                                Text(if (mine) appText(language, "TY", "YOU", "TÚ", "ВЫ") else "KOSMITAAI", color = colors.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                                 Spacer(Modifier.height(5.dp)); Text(message.text, color = colors.onSurface)
                                             }
                                         }
