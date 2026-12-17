@@ -241,7 +241,7 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
                                         screen = "chat"
                                     }, color = colors.surface, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(16.dp)) {
-                                            Text(item.title.ifBlank { appText(language, "Nowa rozmowa", "New chat", "Nueva conversación", "Новый чат") }, fontWeight = FontWeight.SemiBold)
+                                            Text(item.title.ifBlank { "Nowa rozmowa" }, fontWeight = FontWeight.SemiBold)
                                             Text(java.text.SimpleDateFormat("dd.MM.yyyy • HH:mm", java.util.Locale.getDefault()).format(java.util.Date(item.updated)), color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                                         }
                                     }
@@ -306,7 +306,7 @@ private suspend fun fetchNativeHistory(token: String): List<HistoryItem> = withC
             val row = rows.optJSONObject(i) ?: return@mapNotNull null
             val id = row.optString("id")
             if (id.isBlank() || id in deleted) return@mapNotNull null
-            HistoryItem(id, row.optString("title", appText(language, "Nowa rozmowa", "New chat", "Nueva conversación", "Новый чат")), row.optLong("updated", 0L), row.optJSONArray("contents") ?: JSONArray())
+            HistoryItem(id, row.optString("title", "Nowa rozmowa"), row.optLong("updated", 0L), row.optJSONArray("contents") ?: JSONArray())
         }.sortedByDescending { it.updated }
     } finally { c.disconnect() }
 }
@@ -316,7 +316,7 @@ private suspend fun syncNativeHistory(token: String, messages: List<ChatMessage>
     messages.takeLast(20).forEach { msg ->
         contents.put(JSONObject().put("role", if (msg.role == "user") "user" else "model").put("parts", JSONArray().put(JSONObject().put("text", msg.text))))
     }
-    val title = if ((conversationTitle == appText(language, "Nowa rozmowa", "New chat", "Nueva conversación", "Новый чат") || conversationTitle == appText(language, "Rozmowa z aplikacji", "Chat from the app", "Conversación desde la aplicación", "Чат из приложения")) && messages.any { it.role == "user" }) messages.first { it.role == "user" }.text.trim().replace("\\s+".toRegex(), " ").take(34) else conversationTitle
+    val title = if ((conversationTitle == "Nowa rozmowa" || conversationTitle == "Rozmowa z aplikacji") && messages.any { it.role == "user" }) messages.first { it.role == "user" }.text.trim().replace("\\s+".toRegex(), " ").take(34) else conversationTitle
     val updated = System.currentTimeMillis()
     val conversation = JSONObject().put("id", conversationId).put("title", title.ifBlank { appText(language, "Nowa rozmowa", "New chat", "Nueva conversación", "Новый чат") }).put("contents", contents).put("updated", updated)
     val payload = JSONObject().put("conversations", JSONArray().put(conversation))
