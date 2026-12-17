@@ -454,7 +454,7 @@ async function answerYapperMessage(data, env) {
     await sendYapperMessage(env, channelId, "@kosmitusoficial", data.id);
     return;
   }
-  if (normalizedText === "67") {
+  if (plainText === "67") {
     await sendYapperMessage(env, channelId,
       "6767676767676767 kocham Six seven 67676767", data.id);
     return;
