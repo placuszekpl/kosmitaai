@@ -644,8 +644,10 @@ export default {
       const personality = typeof body.personality === "string" && PERSONALITIES[body.personality] ? body.personality : "friendly";
       const customStyle = typeof body.customPersonality === "string" ? body.customPersonality.trim().slice(0, 500) : "";
       const languageNames = { pl:"polskim", en:"angielskim", es:"hiszpańskim", ru:"rosyjskim" };
-      const selectedLanguage = typeof body.language === "string" && Object.prototype.hasOwnProperty.call(languageNames, body.language) ? body.language : "pl";
-      const languageInstruction = "KRYTYCZNA INSTRUKCJA JĘZYKOWA: całą odpowiedź dla użytkownika napisz wyłącznie po " + languageNames[selectedLanguage] + ". Dotyczy to pierwszego zdania, wyjaśnień, list, nagłówków, przykładów i pytań. Nie dopasowuj języka do języka wiadomości użytkownika ani wcześniejszej historii — obowiązuje język wybrany w ustawieniach KosmitaAI. Zmień język tylko wtedy, gdy użytkownik wyraźnie poprosi o odpowiedź w innym języku. Nazwy własne, adresy URL i fragmenty kodu pozostaw bez zmian. Jeśli cytujesz tekst w innym języku, wyjaśnij go po " + languageNames[selectedLanguage] + ".";
+      const selectedLanguage = typeof body.language === "string" && Object.prototype.hasOwnProperty.call(languageNames, body.language) ? body.language : "auto";
+      const languageInstruction = selectedLanguage === "auto"
+        ? "Odpowiadaj w języku, którego używa użytkownik w swojej najnowszej wiadomości. Jeśli wiadomość jest wielojęzyczna, wybierz język dominujący. Zmień język tylko wtedy, gdy użytkownik wyraźnie poprosi o inny."
+        : "KRYTYCZNA INSTRUKCJA JĘZYKOWA: całą odpowiedź dla użytkownika napisz wyłącznie po " + languageNames[selectedLanguage] + ". Dotyczy to pierwszego zdania, wyjaśnień, list, nagłówków, przykładów i pytań. Zmień język tylko wtedy, gdy użytkownik wyraźnie poprosi o odpowiedź w innym języku. Nazwy własne, adresy URL i fragmenty kodu pozostaw bez zmian. Jeśli cytujesz tekst w innym języku, wyjaśnij go po " + languageNames[selectedLanguage] + ".";
       const messages = [
         { role: "system", content: "Jesteś Kosmita AI, pomocnym asystentem. " + languageInstruction + " Przestrzegaj zasad bezpieczeństwa. " + PERSONALITIES[personality] + (customStyle ? " Dodatkowy styl użytkownika: " + customStyle : "") },
         ...contents.map(item => ({
