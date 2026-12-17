@@ -277,9 +277,6 @@ async function transcribeAudioRoute(request, env, cors) {
 }
 
 
-const YAPPER_ALLOWED_SERVER_ID = "0efbae61-ef70-4860-b934-5b9ea987ac2d";
-const YAPPER_ALLOWED_CHANNEL_ID = "808d9e86-d281-4331-af16-6f475723c4d9";
-const YAPPER_LEGACY_CHANNEL_ID = YAPPER_ALLOWED_CHANNEL_ID;
 const YAPPER_API = "https://www.yapper.website/api/bot/v1";
 
 async function verifyYapperSignature(rawBody, signature, secret) {
@@ -401,28 +398,39 @@ async function handleYapperCommand(data, env) {
   return true;
 }
 
+async function findYapperAiChannel(env, serverId) {
+  if (!serverId) return null;
+  const result = await yapperApi(
+    env,
+    "GET",
+    "/servers/" + encodeURIComponent(serverId) + "/channels?type=text"
+  );
+  const channels = Array.isArray(result)
+    ? result
+    : Array.isArray(result?.channels)
+      ? result.channels
+      : [];
+  const channel = channels.find(item =>
+    String(item?.name || "").trim().toLowerCase() === "kosmita-ai" &&
+    String(item?.server_id || serverId) === serverId &&
+    (!item?.type || String(item.type).toLowerCase() === "text")
+  );
+  return channel ? String(channel.id || "") : null;
+}
+
 async function answerYapperMessage(data, env) {
-  if (!env.YAPPER_BOT_TOKEN || !env.AI || typeof env.AI.run !== "function" || !env.DB) {
-    throw new Error("Brak konfiguracji KosmitaAI/Yapper lub bazy D1.");
+  if (!env.YAPPER_BOT_TOKEN || !env.AI || typeof env.AI.run !== "function") {
+    throw new Error("Brak konfiguracji KosmitaAI/Yapper.");
   }
   if (!data || data.author_bot === true) return;
 
   const serverId = String(data.server_id || "");
   const channelId = String(data.channel_id || "");
-  // Twarda blokada: KosmitaAI działa wyłącznie na wskazanym serwerze i kanale.
-  if (serverId !== YAPPER_ALLOWED_SERVER_ID || channelId !== YAPPER_ALLOWED_CHANNEL_ID) return;
+  if (!serverId || !channelId) return;
 
-  if (await handleYapperCommand(data, env)) return;
-
-  let config = await env.DB.prepare("SELECT channel_id FROM yapper_server_channels WHERE server_id=?").bind(serverId).first();
-  // Zachowaj dotychczasowy kanał jako domyślny dla serwera, na którym był wcześniej skonfigurowany.
-  if (!config && channelId === YAPPER_LEGACY_CHANNEL_ID) {
-    await env.DB.prepare(
-      "INSERT INTO yapper_server_channels (server_id, channel_id, updated_at) VALUES (?, ?, ?) ON CONFLICT(server_id) DO NOTHING"
-    ).bind(serverId, channelId, Date.now()).run();
-    config = { channel_id: channelId };
-  }
-  if (!config || String(config.channel_id) !== channelId) return;
+  // Każdy serwer ma własny kanał docelowy: #kosmita-ai.
+  const targetChannelId = await findYapperAiChannel(env, serverId);
+  if (!targetChannelId || channelId !== targetChannelId) return;
 
   const userText = typeof data.content === "string" ? data.content.trim().slice(0, 5000) : "";
   if (!userText) return;
@@ -447,8 +455,6 @@ async function answerYapperMessage(data, env) {
   await sendYapperMessage(env, channelId, answer, data.id);
 }
 
-let yapperCommandsRegistered = false;
-
 async function yapperWebhookRoute(request, env, ctx) {
   if (!env.YAPPER_WEBHOOK_SECRET) return json({ error: "Brak sekretu webhooka Yapper." }, 503);
   const rawBody = await request.text();
@@ -464,13 +470,7 @@ async function yapperWebhookRoute(request, env, ctx) {
   if (!ctx || typeof ctx.waitUntil !== "function") {
     return json({ error: "Brak obsługi zadań w tle." }, 503);
   }
-  ctx.waitUntil((async () => {
-    if (!yapperCommandsRegistered) {
-      await ensureYapperCommands(env);
-      yapperCommandsRegistered = true;
-    }
-    await answerYapperMessage(payload.data, env);
-  })().catch(error => {
+  ctx.waitUntil(answerYapperMessage(payload.data, env).catch(error => {
     console.error("Yapper bot error:", error?.message || error);
   }));
   return json({ ok: true }, 200);
