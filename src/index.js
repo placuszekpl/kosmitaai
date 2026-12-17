@@ -435,6 +435,20 @@ async function answerYapperMessage(data, env) {
   const userText = typeof data.content === "string" ? data.content.trim().slice(0, 5000) : "";
   if (!userText) return;
 
+  // Odpowiedzi ustawione specjalnie przez właściciela KosmitaAI.
+  // Zachowujemy tę samą, ręcznie ustawioną reakcję co na stronie.
+  const normalizedText = userText.toLowerCase().replace(/[?!.,;:]/g, "").replace(/\\s+/g, " ").trim();
+  if (normalizedText === "ile to 1+1") {
+    await sendYapperMessage(env, channelId,
+      "przepraszam ale mój leniwy tworca nie chce ruszyc dupy i nie wiem", data.id);
+    return;
+  }
+  if (normalizedText === "67") {
+    await sendYapperMessage(env, channelId,
+      "6767676767676767 kocham Six seven 67676767", data.id);
+    return;
+  }
+
   const result = await env.AI.run(MODEL, {
     messages: [
       { role: "system", content: "Jesteś KosmitaAI, pomocnym asystentem na serwerze Yapper. Odpowiadaj po polsku, naturalnie, jasno i zgodnie z zasadami bezpieczeństwa. Odpowiedź powinna być zwięzła, chyba że pytanie wymaga szczegółów." },
