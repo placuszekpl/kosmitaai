@@ -61,6 +61,9 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
     val activity = context as ComponentActivity
     val prefs = remember { context.getSharedPreferences("kosmita_native", 0) }
     var dark by remember { mutableStateOf(prefs.getBoolean("dark", true)) }
+    var accent by remember { mutableStateOf(prefs.getString("accent", "violet") ?: "violet") }
+    var enterSend by remember { mutableStateOf(prefs.getBoolean("enter_send", true)) }
+    var autoScroll by remember { mutableStateOf(prefs.getBoolean("auto_scroll", true)) }
     var language by remember { mutableStateOf(prefs.getString("app_language", "pl") ?: "pl") }
     var screen by remember { mutableStateOf("chat") }
     var input by remember { mutableStateOf("") }
@@ -86,16 +89,17 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
         }
     }
     val listState = rememberLazyListState()
+    val accentColor = when (accent) { "blue" -> Color(0xFF65B7FF); "pink" -> Color(0xFFFF79B8); "green" -> Color(0xFF63D6A0); else -> Color(0xFFB995FF) }
     val colors = if (dark) darkColorScheme(
-        primary = androidx.compose.ui.graphics.Color(0xFFB995FF),
-        secondary = androidx.compose.ui.graphics.Color(0xFF9B75E8),
+        primary = accentColor,
+        secondary = accentColor.copy(alpha = 0.8f),
         background = Color(0xFF0D0A16),
         surface = Color(0xFF191326),
         onSurface = androidx.compose.ui.graphics.Color(0xFFF8F5FF),
         onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFFD2CADF)
     ) else lightColorScheme(
-        primary = androidx.compose.ui.graphics.Color(0xFF7543CF),
-        secondary = androidx.compose.ui.graphics.Color(0xFF8957E5),
+        primary = accentColor,
+        secondary = accentColor.copy(alpha = 0.8f),
         background = Color(0xFFF6F2FC),
         surface = Color(0xFFFFFFFF),
         onSurface = androidx.compose.ui.graphics.Color(0xFF211B2B),
@@ -312,6 +316,35 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
                                 FilterChip(selected = !dark, onClick = { dark = false; prefs.edit().putBoolean("dark", false).apply() }, label = { Text(appText(language, "☀ Jasny", "☀ Light", "☀ Claro", "☀ Светлая")) })
                             }
                             Spacer(Modifier.height(20.dp))
+                            Text("Kolor akcentu", color = colors.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("violet" to "Fiolet", "blue" to "Niebieski", "pink" to "Różowy", "green" to "Zielony").forEach { (key, label) ->
+                                    FilterChip(selected = accent == key, onClick = { accent = key; prefs.edit().putString("accent", key).apply() }, label = { Text(label) })
+                                }
+                            }
+                            HorizontalDivider(Modifier.padding(vertical = 14.dp))
+                            Text("Czat", color = colors.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Enter wysyła wiadomość", Modifier.weight(1f), color = colors.onSurface)
+                                Switch(checked = enterSend, onCheckedChange = { enterSend = it; prefs.edit().putBoolean("enter_send", it).apply() })
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Automatyczne przewijanie", Modifier.weight(1f), color = colors.onSurface)
+                                Switch(checked = autoScroll, onCheckedChange = { autoScroll = it; prefs.edit().putBoolean("auto_scroll", it).apply() })
+                            }
+                            HorizontalDivider(Modifier.padding(vertical = 14.dp))
+                            Text("Powiadomienia", color = colors.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Zarządzaj zgodą i dźwiękiem powiadomień w ustawieniach Androida.", color = colors.onSurfaceVariant)
+                            OutlinedButton(onClick = { activity.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)) }, modifier = Modifier.fillMaxWidth()) { Text("Otwórz ustawienia powiadomień") }
+                            HorizontalDivider(Modifier.padding(vertical = 14.dp))
+                            Text("Prywatność", color = colors.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Historia rozmów jest zapisywana lokalnie i może być synchronizowana po zalogowaniu.", color = colors.onSurfaceVariant)
+                            OutlinedButton(onClick = { messages.clear(); prefs.edit().remove("messages").apply(); error = "Lokalna historia czatu została wyczyszczona." }, modifier = Modifier.fillMaxWidth()) { Text("Wyczyść lokalną historię") }
+                            HorizontalDivider(Modifier.padding(vertical = 14.dp))
+                            Text("Informacje", color = colors.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text("KosmitaAI • Galaxy Edition • wersja 1.0", color = colors.onSurfaceVariant)
+                            OutlinedButton(onClick = { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/placuszekpl/kosmitaai/releases/latest"))) }, modifier = Modifier.fillMaxWidth()) { Text("Sprawdź aktualizacje") }
+                            Spacer(Modifier.height(20.dp))
                             Text(appText(language, "Język aplikacji", "App language", "Idioma de la aplicación", "Язык приложения"), color = colors.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             listOf("pl" to appText(language, "Polski", "Polish", "Polaco", "Польский"), "en" to appText(language, "English", "English", "Inglés", "Английский"), "es" to appText(language, "Español", "Spanish", "Español", "Испанский"), "ru" to appText(language, "Русский", "Russian", "Ruso", "Русский")).forEach { (code, label) ->
                                 Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = language == code, onClick = { language = code; prefs.edit().putString("app_language", code).apply() }); Text(label, color = colors.onSurface) }
@@ -485,11 +518,11 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
                                 }
                                 if (loading) item { Text(appText(language, "KosmitaAI pisze…", "KosmitaAI is typing…", "KosmitaAI está escribiendo…", "KosmitaAI печатает…"), color = colors.primary) }
                             }
-                            LaunchedEffect(messages.size, loading) { if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1) }
+                            LaunchedEffect(messages.size, loading, autoScroll) { if (autoScroll && messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1) }
                         }
                         if (error.isNotBlank()) Text(error, color = colors.error, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                         Row(Modifier.fillMaxWidth().background(colors.surface).padding(10.dp), verticalAlignment = Alignment.Bottom) {
-                            OutlinedTextField(value = input, onValueChange = { input = it }, modifier = Modifier.weight(1f), placeholder = { Text(appText(language, "Napisz wiadomość…", "Write a message…", "Escribe un mensaje…", "Напишите сообщение…")) }, maxLines = 5, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { if (input.isNotBlank() && !loading) { val p = input.trim(); input = ""; sendMessage(p, messages, "auto", prefs, scope, { loading = it }, { error = it }) } }))
+                            OutlinedTextField(value = input, onValueChange = { input = it }, modifier = Modifier.weight(1f), placeholder = { Text(appText(language, "Napisz wiadomość…", "Write a message…", "Escribe un mensaje…", "Напишите сообщение…")) }, maxLines = 5, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { if (enterSend && input.isNotBlank() && !loading) { val p = input.trim(); input = ""; sendMessage(p, messages, language, prefs, scope, { loading = it }, { error = it }) } }))
                             Spacer(Modifier.width(8.dp))
                             Button(enabled = input.isNotBlank() && !loading, onClick = { val p = input.trim(); input = ""; sendMessage(p, messages, "auto", prefs, scope, { loading = it }, { error = it }) }, modifier = Modifier.height(56.dp)) { Text("➤") }
                         }
