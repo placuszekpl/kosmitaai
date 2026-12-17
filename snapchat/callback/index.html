@@ -18,12 +18,14 @@
   const transfer=await fetch('https://kosmitaai.mazurkazimierz17.workers.dev/auth/snapchat/native-transfer',{method:'POST',headers:{'Authorization':'Bearer '+data.token}});
   const transferData=await transfer.json().catch(()=>({}));
   if(transfer.ok && transferData.code){
-    const appUrl='kosmitaai://auth/snapchat?code='+encodeURIComponent(transferData.code);
-    openApp.href=appUrl;
+    const query='auth/snapchat?code='+encodeURIComponent(transferData.code);
+    const appUrl='kosmitaai://'+query;
+    const intentUrl='intent://'+query+'#Intent;scheme=kosmitaai;package=pl.kosmita.ai;end';
+    // Android Chrome/Opera lepiej obsługuje jawny intent z nazwą pakietu.
+    openApp.href=intentUrl;
     openApp.hidden=false;
-    // Najpierw próbujemy otworzyć aplikację. Nie przekierowujemy automatycznie
-    // z powrotem na stronę WWW, bo przeglądarka przejęłaby użytkownika.
-    window.location.href=appUrl;
+    openApp.addEventListener('click', function(ev){ ev.preventDefault(); window.location.href=intentUrl; });
+    // Automatyczna próba; widoczny przycisk pozostaje jako fallback wymagający kliknięcia.
   } else {
     throw new Error(transferData.error||'Konto połączono, ale nie udało się przekazać logowania do aplikacji.');
   }
