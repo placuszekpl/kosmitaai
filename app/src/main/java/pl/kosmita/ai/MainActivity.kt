@@ -304,20 +304,20 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
                 when (screen) {
                     "settings" -> {
                         Column(Modifier.fillMaxSize().padding(20.dp)) {
-                            Text(appText(language, "Ustawienia", "Settings", "Ajustes", "Настройки"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                            Text(appText(language, "Ustawienia", "Settings", "Ajustes", "Настройки"), color = colors.onSurface, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(20.dp))
-                            Text(appText(language, "Wygląd", "Appearance", "Apariencia", "Внешний вид"), style = MaterialTheme.typography.titleMedium)
+                            Text(appText(language, "Wygląd", "Appearance", "Apariencia", "Внешний вид"), color = colors.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 FilterChip(selected = dark, onClick = { dark = true; prefs.edit().putBoolean("dark", true).apply() }, label = { Text(appText(language, "🌙 Ciemny", "🌙 Dark", "🌙 Oscuro", "🌙 Тёмная")) })
                                 FilterChip(selected = !dark, onClick = { dark = false; prefs.edit().putBoolean("dark", false).apply() }, label = { Text(appText(language, "☀ Jasny", "☀ Light", "☀ Claro", "☀ Светлая")) })
                             }
                             Spacer(Modifier.height(20.dp))
-                            Text(appText(language, "Język aplikacji", "App language", "Idioma de la aplicación", "Язык приложения"), style = MaterialTheme.typography.titleMedium)
+                            Text(appText(language, "Język aplikacji", "App language", "Idioma de la aplicación", "Язык приложения"), color = colors.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             listOf("pl" to appText(language, "Polski", "Polish", "Polaco", "Польский"), "en" to appText(language, "English", "English", "Inglés", "Английский"), "es" to appText(language, "Español", "Spanish", "Español", "Испанский"), "ru" to appText(language, "Русский", "Russian", "Ruso", "Русский")).forEach { (code, label) ->
-                                Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = language == code, onClick = { language = code; prefs.edit().putString("app_language", code).apply() }); Text(label) }
+                                Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = language == code, onClick = { language = code; prefs.edit().putString("app_language", code).apply() }); Text(label, color = colors.onSurface) }
                             }
                             HorizontalDivider(Modifier.padding(vertical = 18.dp))
-                            Text(appText(language, "Konto", "Account", "Cuenta", "Аккаунт"), style = MaterialTheme.typography.titleMedium)
+                            Text(appText(language, "Konto", "Account", "Cuenta", "Аккаунт"), color = colors.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text(if (accountName.isBlank()) appText(language, "Korzystasz jako gość. Logowanie jest opcjonalne.", "You are using guest mode. Sign-in is optional.", "Estás usando el modo invitado. Iniciar sesión es opcional.", "Вы используете гостевой режим. Вход необязателен.") else appText(language, "Połączono: $accountName ($accountProvider)", "Connected: $accountName ($accountProvider)", "Conectado: $accountName ($accountProvider)", "Подключено: $accountName ($accountProvider)"), color = colors.onSurfaceVariant)
                             Spacer(Modifier.height(12.dp))
                             OutlinedButton(onClick = {
