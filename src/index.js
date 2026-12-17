@@ -443,6 +443,11 @@ async function answerYapperMessage(data, env) {
       "przepraszam ale mój leniwy tworca nie chce ruszyc dupy i nie wiem", data.id);
     return;
   }
+  const plainText = normalizedText.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
+  if (plainText === "kto cie stworzyl") {
+    await sendYapperMessage(env, channelId, "@kosmitusoficial", data.id);
+    return;
+  }
   if (normalizedText === "67") {
     await sendYapperMessage(env, channelId,
       "6767676767676767 kocham Six seven 67676767", data.id);
