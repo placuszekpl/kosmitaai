@@ -318,7 +318,7 @@ private suspend fun syncNativeHistory(token: String, messages: List<ChatMessage>
     }
     val title = if ((conversationTitle == "Nowa rozmowa" || conversationTitle == "Rozmowa z aplikacji") && messages.any { it.role == "user" }) messages.first { it.role == "user" }.text.trim().replace("\\s+".toRegex(), " ").take(34) else conversationTitle
     val updated = System.currentTimeMillis()
-    val conversation = JSONObject().put("id", conversationId).put("title", title.ifBlank { appText(language, "Nowa rozmowa", "New chat", "Nueva conversación", "Новый чат") }).put("contents", contents).put("updated", updated)
+    val conversation = JSONObject().put("id", conversationId).put("title", title.ifBlank { "Nowa rozmowa" }).put("contents", contents).put("updated", updated)
     val payload = JSONObject().put("conversations", JSONArray().put(conversation))
     val put = URL("$BASE_URL/conversations").openConnection() as HttpURLConnection
     try {
