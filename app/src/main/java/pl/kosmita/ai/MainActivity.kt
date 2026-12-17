@@ -228,14 +228,14 @@ private fun sendMessage(
 ) {
     messages.add(ChatMessage("user", prompt))
     saveMessages(messages, prefs)
+    val requestMessages = messages.takeLast(20).toList()
     setLoading(true)
     setError("")
     scope.launch {
         try {
             val answer = withContext(Dispatchers.IO) {
-                val payloadMessages = messages.takeLast(20)
                 val contents = JSONArray()
-                payloadMessages.forEach { item ->
+                requestMessages.forEach { item ->
                     contents.put(JSONObject().put("role", item.role).put("content", item.text))
                 }
                 val body = JSONObject().put("contents", contents).put("language", language).put("personality", "friendly")
