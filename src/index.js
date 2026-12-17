@@ -110,28 +110,36 @@ async function finishSnapAuth(request, env, cors) {
 }
 
 
+
 async function createNativeSnapTransfer(request, env, cors) {
   const user = await requireUser(request, env);
   if (!user) return json({ error: "Sesja Snapchat jest nieprawidłowa." }, 401, cors);
-  const bearer = request.headers.get("Authorization") || "";
-  const sessionToken = bearer.slice(7).trim();
-  const code = randomToken(24);
-  await env.DB.prepare("INSERT INTO snap_native_transfers (code_hash, session_token, expires_at) VALUES (?, ?, ?)")
-    .bind(await sha256(code), sessionToken, Date.now() + 2 * 60 * 1000).run();
-  return json({ code, expiresIn: 120 }, 200, cors);
+  if (!env.SNAP_CLIENT_SECRET) return json({ error: "Brak konfiguracji logowania Snapchat." }, 503, cors);
+  const sessionToken = (request.headers.get("Authorization") || "").slice(7).trim();
+  const expiresAt = Date.now() + 2 * 60 * 1000;
+  const payload = btoa(JSON.stringify({ token: sessionToken, exp: expiresAt })).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.SNAP_CLIENT_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload));
+  const sig = btoa(String.fromCharCode(...new Uint8Array(signature))).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+  return json({ code: payload + "." + sig, expiresIn: 120 }, 200, cors);
 }
 async function exchangeNativeSnapTransfer(request, env, cors) {
   const body = await request.json().catch(() => ({}));
   const code = typeof body.code === "string" ? body.code : "";
-  if (!code || code.length > 256) return json({ error: "Nieprawidłowy kod logowania." }, 400, cors);
-  const hash = await sha256(code);
-  const row = await env.DB.prepare("SELECT session_token FROM snap_native_transfers WHERE code_hash=? AND expires_at>?")
-    .bind(hash, Date.now()).first();
-  if (!row?.session_token) return json({ error: "Kod logowania wygasł lub został już użyty." }, 401, cors);
-  await env.DB.prepare("DELETE FROM snap_native_transfers WHERE code_hash=?").bind(hash).run();
-  const user = await requireUser(new Request("https://local.invalid", { headers: { Authorization: "Bearer " + row.session_token } }), env);
+  const parts = code.split(".");
+  if (!env.SNAP_CLIENT_SECRET || parts.length !== 2 || code.length > 4096) return json({ error: "Nieprawidłowy kod logowania." }, 400, cors);
+  const [payload, suppliedSig] = parts;
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.SNAP_CLIENT_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+  let signature;
+  try { signature = Uint8Array.from(atob(suppliedSig.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - suppliedSig.length % 4) % 4)), ch => ch.charCodeAt(0)); } catch (_) { return json({ error: "Nieprawidłowy kod logowania." }, 400, cors); }
+  const valid = await crypto.subtle.verify("HMAC", key, signature, new TextEncoder().encode(payload));
+  if (!valid) return json({ error: "Nieprawidłowy kod logowania." }, 401, cors);
+  let data;
+  try { data = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - payload.length % 4) % 4))); } catch (_) { return json({ error: "Nieprawidłowy kod logowania." }, 400, cors); }
+  if (!data.token || !Number.isFinite(data.exp) || data.exp < Date.now()) return json({ error: "Kod logowania wygasł." }, 401, cors);
+  const user = await requireUser(new Request("https://local.invalid", { headers: { Authorization: "Bearer " + data.token } }), env);
   if (!user) return json({ error: "Sesja konta wygasła." }, 401, cors);
-  return json({ token: row.session_token, user: { id: user.id, displayName: user.display_name, avatar: user.avatar || "" } }, 200, cors);
+  return json({ token: data.token, user: { id: user.id, displayName: user.display_name, avatar: user.avatar || "" } }, 200, cors);
 }
 
 async function finishGoogleAuth(request, env, cors) {
