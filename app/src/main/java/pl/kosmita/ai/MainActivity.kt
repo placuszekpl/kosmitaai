@@ -6,6 +6,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.*
@@ -307,7 +309,7 @@ private fun KosmitaApp(snapCode: String?, clearSnapCode: () -> Unit) {
                 }
                 when (screen) {
                     "settings" -> {
-                        Column(Modifier.fillMaxSize().padding(20.dp)) {
+                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
                             Text(appText(language, "Ustawienia", "Settings", "Ajustes", "Настройки"), color = colors.onSurface, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(20.dp))
                             Text(appText(language, "Wygląd", "Appearance", "Apariencia", "Внешний вид"), color = colors.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
