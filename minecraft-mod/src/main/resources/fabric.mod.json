@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "kosmitaai",
+  "version": "${version}",
+  "name": "KosmitaAI",
+  "description": "KosmitaAI assistant chat inside Minecraft.",
+  "authors": ["KosmitaAI"],
+  "contact": {
+    "homepage": "https://kosmitaai.vercel.app",
+    "sources": "https://github.com/placuszekpl/kosmitaai"
+  },
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["pl.kosmita.ai.KosmitaAiClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "minecraft": "~26.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
