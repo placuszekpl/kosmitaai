@@ -5,7 +5,6 @@ Client-side Fabric mod for Minecraft Java 26.2.
 ## Features
 - `/kosmita` opens the in-game chat screen.
 - `/kosmita <message>` asks KosmitaAI directly and posts the answer in chat.
-- Uses the existing KosmitaAI Cloudflare Worker endpoint: `https://kosmitaai.mazurkazimierz17.workers.dev/chat`.
 - Conversation context is kept locally in memory for the current game session.
 
 ## Build
