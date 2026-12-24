@@ -3,7 +3,7 @@ package pl.kosmita.ai;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -51,16 +51,15 @@ public final class KosmitaScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        this.renderBackground(graphics, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         int panelWidth = Math.min(360, this.width - 30);
         int left = (this.width - panelWidth) / 2;
         int top = 28;
         int bottom = this.height - 88;
         graphics.fill(left, top, left + panelWidth, bottom, 0xF0191723);
         graphics.fill(left, top, left + panelWidth, top + 3, 0xFF8957E5);
-        graphics.drawString(this.font, "KosmitaAI", left + 12, top + 12, 0xFFC5A5FF, false);
-        graphics.drawString(this.font, "Połączono z KosmitaAI", left + 12, top + 27, 0xFFAAA3B5, false);
+        graphics.text(this.font, Component.literal("KosmitaAI"), left + 12, top + 12, 0xFFC5A5FF);
+        graphics.text(this.font, Component.literal("Połączono z KosmitaAI"), left + 12, top + 27, 0xFFAAA3B5);
 
         int y = top + 48;
         int maxLines = Math.max(1, (bottom - y - 10) / 12);
@@ -68,10 +67,10 @@ public final class KosmitaScreen extends Screen {
         for (int i = start; i < lines.size(); i++) {
             String line = lines.get(i);
             int color = line.startsWith("Ty:") ? 0xFFFFFFFF : 0xFFC5A5FF;
-            graphics.drawString(this.font, line, left + 12, y, color, false);
+            graphics.text(this.font, Component.literal(line), left + 12, y, color);
             y += 12;
         }
-        super.render(graphics, mouseX, mouseY, delta);
+        super.extractRenderState(graphics, mouseX, mouseY, delta);
     }
 
     @Override
