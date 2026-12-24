@@ -22,9 +22,9 @@ public final class KosmitaAiClient implements ClientModInitializer {
                         Minecraft client = Minecraft.getInstance();
                         context.getSource().sendFeedback(Component.literal("KosmitaAI: Wysyłam wiadomość..."));
                         KosmitaApi.ask(prompt, answer -> client.execute(() -> {
-                            if (client.player != null) {
-                                client.player.displayClientMessage(
-                                    Component.literal("KosmitaAI » " + answer), false);
+                            if (client.gui != null && client.gui.hud != null) {
+                                client.gui.hud.getChat().addClientSystemMessage(
+                                    Component.literal("KosmitaAI » " + answer));
                             }
                         }));
                         return 1;
