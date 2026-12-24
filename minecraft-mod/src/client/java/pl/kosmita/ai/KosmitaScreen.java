@@ -8,6 +8,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 
 public final class KosmitaScreen extends Screen {
     private final List<String> lines = new ArrayList<>();
@@ -61,14 +62,23 @@ public final class KosmitaScreen extends Screen {
         graphics.text(this.font, Component.literal("KosmitaAI"), left + 12, top + 12, 0xFFC5A5FF);
         graphics.text(this.font, Component.literal("Połączono z KosmitaAI"), left + 12, top + 27, 0xFFAAA3B5);
 
-        int y = top + 48;
-        int maxLines = Math.max(1, (bottom - y - 10) / 12);
-        int start = Math.max(0, lines.size() - maxLines);
-        for (int i = start; i < lines.size(); i++) {
-            String line = lines.get(i);
-            int color = line.startsWith("Ty:") ? 0xFFFFFFFF : 0xFFC5A5FF;
-            graphics.text(this.font, Component.literal(line), left + 12, y, color);
-            y += 12;
+        int textLeft = left + 12;
+        int textWidth = panelWidth - 24;
+        int textTop = top + 48;
+        int lineHeight = 12;
+        int maxLines = Math.max(1, (bottom - textTop - 8) / lineHeight);
+
+        List<FormattedCharSequence> wrappedLines = new ArrayList<>();
+        for (String message : lines) {
+            wrappedLines.addAll(this.font.split(Component.literal(message), textWidth));
+        }
+
+        int start = Math.max(0, wrappedLines.size() - maxLines);
+        int y = textTop;
+        for (int i = start; i < wrappedLines.size(); i++) {
+            FormattedCharSequence wrappedLine = wrappedLines.get(i);
+            graphics.text(this.font, wrappedLine, textLeft, y, 0xFFC5A5FF);
+            y += lineHeight;
         }
         super.extractRenderState(graphics, mouseX, mouseY, delta);
     }
