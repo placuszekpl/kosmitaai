@@ -13,7 +13,7 @@ public final class KosmitaAiClient implements ClientModInitializer {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) ->
             dispatcher.register(ClientCommands.literal("kosmita")
                 .executes(context -> {
-                    Minecraft.getInstance().gui.setScreen(new KosmitaScreen());
+                    Minecraft.getInstance().setScreenAndShow(new KosmitaScreen());
                     return 1;
                 })
                 .then(ClientCommands.argument("wiadomosc", StringArgumentType.greedyString())
