@@ -16,7 +16,7 @@ import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
 final class KosmitaApi {
-    private static final String ENDPOINT = "https://kosmitaai.mazurkazimierz17.workers.dev/chat";
+    private static final String ENDPOINT = "https://kosmitaai.mazurkazimierz17.workers.dev";
     private static final HttpClient HTTP = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(15)).build();
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor(r -> {
@@ -39,11 +39,27 @@ final class KosmitaApi {
         HISTORY.add(user);
         while (HISTORY.size() > 20) HISTORY.remove(0);
 
+        // The website handles this custom answer before calling the API.
+        if (prompt.matches("(?i)^ile\\s+to\\s*1\\s*\\+\\s*1\\s*[?!.,]*$")) {
+            String answer = "przepraszam ale mój leniwy tworca nie chce ruszyc dupy i nie wiem";
+            JsonObject model = new JsonObject();
+            model.addProperty("role", "model");
+            JsonArray answerParts = new JsonArray();
+            JsonObject answerPart = new JsonObject();
+            answerPart.addProperty("text", answer);
+            answerParts.add(answerPart);
+            model.add("parts", answerParts);
+            HISTORY.add(model);
+            while (HISTORY.size() > 20) HISTORY.remove(0);
+            callback.accept(answer);
+            return;
+        }
+
         JsonObject body = new JsonObject();
         JsonArray contents = new JsonArray();
         HISTORY.forEach(contents::add);
         body.add("contents", contents);
-        body.addProperty("language", "auto");
+        body.addProperty("language", "pl");
         String payload = body.toString();
 
         EXECUTOR.submit(() -> {
