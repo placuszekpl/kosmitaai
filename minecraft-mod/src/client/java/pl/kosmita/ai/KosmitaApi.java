@@ -60,7 +60,8 @@ final class KosmitaApi {
         HISTORY.forEach(contents::add);
         body.add("contents", contents);
         Locale selectedLocale = Locale.forLanguageTag(language.replace('_', '-'));
-        body.addProperty("language", selectedLocale.getDisplayLanguage(selectedLocale));
+        String languageCode = selectedLocale.getLanguage().toLowerCase(Locale.ROOT);
+        body.addProperty("language", languageCode.isBlank() ? "pl" : languageCode);
         String payload = body.toString();
 
         EXECUTOR.submit(() -> {
