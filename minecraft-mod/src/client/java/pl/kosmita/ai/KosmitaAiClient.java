@@ -7,10 +7,18 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.DisconnectedScreen;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
 
 public final class KosmitaAiClient implements ClientModInitializer {
     private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
@@ -29,6 +37,22 @@ public final class KosmitaAiClient implements ClientModInitializer {
                 if (client.player != null) {
                     client.setScreenAndShow(new KosmitaScreen());
                 }
+            }
+        });
+
+        // Mały skrót KosmitaAI na ekranie głównym, pauzy i rozłączenia.
+        ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
+            if (screen instanceof TitleScreen
+                || screen instanceof PauseScreen
+                || screen instanceof DisconnectedScreen) {
+                int buttonSize = 24;
+                int margin = 8;
+                Component logo = Component.literal("K")
+                    .setStyle(Style.EMPTY.withColor(TextColor.fromRgb(0xC5A5FF)));
+                Button shortcut = Button.builder(logo, button -> {
+                    client.setScreen(new KosmitaScreen());
+                }).bounds(screen.width - buttonSize - margin, margin, buttonSize, buttonSize).build();
+                screen.addRenderableWidget(shortcut);
             }
         });
 
