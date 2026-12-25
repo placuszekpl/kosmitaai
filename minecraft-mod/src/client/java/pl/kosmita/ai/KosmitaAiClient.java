@@ -42,7 +42,7 @@ public final class KosmitaAiClient implements ClientModInitializer {
                     .executes(context -> {
                         String prompt = StringArgumentType.getString(context, "wiadomosc");
                         Minecraft client = Minecraft.getInstance();
-                        context.getSource().sendFeedback(Component.literal("KosmitaAI: Wysyłam wiadomość..."));
+                        context.getSource().sendFeedback(Component.translatable("kosmitaai.message.sending"));
                         KosmitaApi.ask(prompt, answer -> client.execute(() -> {
                             if (client.gui != null && client.gui.hud != null) {
                                 client.gui.hud.getChat().addClientSystemMessage(
