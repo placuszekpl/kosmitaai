@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
@@ -58,7 +59,8 @@ final class KosmitaApi {
         JsonArray contents = new JsonArray();
         HISTORY.forEach(contents::add);
         body.add("contents", contents);
-        body.addProperty("language", language);
+        Locale selectedLocale = Locale.forLanguageTag(language.replace('_', '-'));
+        body.addProperty("language", selectedLocale.getDisplayLanguage(selectedLocale));
         String payload = body.toString();
 
         EXECUTOR.submit(() -> {
