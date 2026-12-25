@@ -15,24 +15,25 @@ public final class KosmitaScreen extends Screen {
     private EditBox input;
 
     public KosmitaScreen() {
-        super(Component.literal("KosmitaAI"));
-        lines.add("Witaj! Jestem KosmitaAI.");
-        lines.add("Zapytaj mnie o cokolwiek.");
+        super(Component.translatable("kosmitaai.title"));
+        lines.add(Component.translatable("kosmitaai.welcome").getString());
+        lines.add(Component.translatable("kosmitaai.ask_anything").getString());
     }
 
     @Override
     protected void init() {
         int panelWidth = Math.min(360, this.width - 30);
         int left = (this.width - panelWidth) / 2;
-        input = new EditBox(this.font, left + 12, this.height - 48, panelWidth - 104, 22, Component.literal("Napisz wiadomość..."));
+        input = new EditBox(this.font, left + 12, this.height - 48, panelWidth - 104, 22,
+            Component.translatable("kosmitaai.input"));
         input.setMaxLength(1000);
         addRenderableWidget(input);
-        addRenderableWidget(Button.builder(Component.literal("Wyślij"), button -> send())
+        addRenderableWidget(Button.builder(Component.translatable("kosmitaai.send"), button -> send())
             .bounds(left + panelWidth - 84, this.height - 48, 72, 22).build());
-        addRenderableWidget(Button.builder(Component.literal("Wyczyść"), button -> {
+        addRenderableWidget(Button.builder(Component.translatable("kosmitaai.clear"), button -> {
             lines.clear();
             KosmitaApi.clearHistory();
-            lines.add("Historia rozmowy wyczyszczona.");
+            lines.add(Component.translatable("kosmitaai.history_cleared").getString());
         }).bounds(left + panelWidth - 82, this.height - 78, 70, 20).build());
         setInitialFocus(input);
     }
@@ -41,13 +42,15 @@ public final class KosmitaScreen extends Screen {
         String prompt = input.getValue().trim();
         if (prompt.isEmpty()) return;
         input.setValue("");
-        lines.add("Ty: " + prompt);
-        lines.add("KosmitaAI: piszę odpowiedź...");
-        KosmitaApi.ask(prompt, answer -> Minecraft.getInstance().execute(() -> {
-            if (!lines.isEmpty() && lines.get(lines.size() - 1).startsWith("KosmitaAI: piszę")) {
+        lines.add(Component.translatable("kosmitaai.you", prompt).getString());
+        lines.add(Component.translatable("kosmitaai.thinking").getString());
+        String language = Minecraft.getInstance().getLanguageManager().getSelected();
+        KosmitaApi.ask(prompt, language, answer -> Minecraft.getInstance().execute(() -> {
+            if (!lines.isEmpty() && lines.get(lines.size() - 1)
+                .equals(Component.translatable("kosmitaai.thinking").getString())) {
                 lines.remove(lines.size() - 1);
             }
-            lines.add("KosmitaAI: " + answer);
+            lines.add(Component.translatable("kosmitaai.answer", answer).getString());
         }));
     }
 
@@ -59,8 +62,8 @@ public final class KosmitaScreen extends Screen {
         int bottom = this.height - 88;
         graphics.fill(left, top, left + panelWidth, bottom, 0xF0191723);
         graphics.fill(left, top, left + panelWidth, top + 3, 0xFF8957E5);
-        graphics.text(this.font, Component.literal("KosmitaAI"), left + 12, top + 12, 0xFFC5A5FF);
-        graphics.text(this.font, Component.literal("Połączono z KosmitaAI"), left + 12, top + 27, 0xFFAAA3B5);
+        graphics.text(this.font, Component.translatable("kosmitaai.title"), left + 12, top + 12, 0xFFC5A5FF);
+        graphics.text(this.font, Component.translatable("kosmitaai.connected"), left + 12, top + 27, 0xFFAAA3B5);
 
         int textLeft = left + 12;
         int textWidth = panelWidth - 24;
