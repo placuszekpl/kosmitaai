@@ -1,0 +1,16 @@
+{
+  "kosmitaai.title": "KosmitaAI",
+  "kosmitaai.welcome": "¡Hola! Soy KosmitaAI.",
+  "kosmitaai.ask_anything": "Pregúntame lo que quieras.",
+  "kosmitaai.input": "Escribe un mensaje...",
+  "kosmitaai.send": "Enviar",
+  "kosmitaai.clear": "Borrar",
+  "kosmitaai.history_cleared": "Historial de conversación borrado.",
+  "kosmitaai.you": "Tú: %s",
+  "kosmitaai.thinking": "KosmitaAI: pensando...",
+  "kosmitaai.answer": "KosmitaAI: %s",
+  "kosmitaai.connected": "Conectado a KosmitaAI",
+  "kosmitaai.message.sending": "KosmitaAI: Enviando mensaje...",
+  "key.kosmitaai.open_menu": "Abrir menú de KosmitaAI",
+  "key.category.kosmitaai.main": "KosmitaAI"
+}
