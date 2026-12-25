@@ -1,0 +1,16 @@
+{
+  "kosmitaai.title": "KosmitaAI",
+  "kosmitaai.welcome": "Привет! Я KosmitaAI.",
+  "kosmitaai.ask_anything": "Спроси меня о чём угодно.",
+  "kosmitaai.input": "Напишите сообщение...",
+  "kosmitaai.send": "Отправить",
+  "kosmitaai.clear": "Очистить",
+  "kosmitaai.history_cleared": "История разговора очищена.",
+  "kosmitaai.you": "Вы: %s",
+  "kosmitaai.thinking": "KosmitaAI: думаю...",
+  "kosmitaai.answer": "KosmitaAI: %s",
+  "kosmitaai.connected": "Подключено к KosmitaAI",
+  "kosmitaai.message.sending": "KosmitaAI: отправляю сообщение...",
+  "key.kosmitaai.open_menu": "Открыть меню KosmitaAI",
+  "key.category.kosmitaai.main": "KosmitaAI"
+}
