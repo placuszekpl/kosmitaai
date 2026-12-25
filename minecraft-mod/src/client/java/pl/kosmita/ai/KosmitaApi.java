@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
+import net.minecraft.client.Minecraft;
 
 final class KosmitaApi {
     private static final String ENDPOINT = "https://kosmitaai.mazurkazimierz17.workers.dev";
@@ -29,6 +30,11 @@ final class KosmitaApi {
     private KosmitaApi() {}
 
     static synchronized void ask(String prompt, Consumer<String> callback) {
+        String language = Minecraft.getInstance().getLanguageManager().getSelected();
+        ask(prompt, language, callback);
+    }
+
+    static synchronized void ask(String prompt, String language, Consumer<String> callback) {
         JsonObject user = new JsonObject();
         user.addProperty("role", "user");
         JsonArray parts = new JsonArray();
@@ -39,18 +45,11 @@ final class KosmitaApi {
         HISTORY.add(user);
         while (HISTORY.size() > 20) HISTORY.remove(0);
 
-        // The website handles this custom answer before calling the API.
-        if (prompt.matches("(?i)^ile\\s+to\\s*1\\s*\\+\\s*1\\s*[?!.,]*$")) {
+        // Keep the established custom joke in Polish; other locales use the normal AI response.
+        if (language.toLowerCase().startsWith("pl")
+            && prompt.matches("(?i)^ile\\s+to\\s*1\\s*\\+\\s*1\\s*[?!.,]*$")) {
             String answer = "przepraszam ale mój leniwy tworca nie chce ruszyc dupy i nie wiem";
-            JsonObject model = new JsonObject();
-            model.addProperty("role", "model");
-            JsonArray answerParts = new JsonArray();
-            JsonObject answerPart = new JsonObject();
-            answerPart.addProperty("text", answer);
-            answerParts.add(answerPart);
-            model.add("parts", answerParts);
-            HISTORY.add(model);
-            while (HISTORY.size() > 20) HISTORY.remove(0);
+            addModelMessage(answer);
             callback.accept(answer);
             return;
         }
@@ -59,7 +58,7 @@ final class KosmitaApi {
         JsonArray contents = new JsonArray();
         HISTORY.forEach(contents::add);
         body.add("contents", contents);
-        body.addProperty("language", "pl");
+        body.addProperty("language", language);
         String payload = body.toString();
 
         EXECUTOR.submit(() -> {
@@ -74,23 +73,27 @@ final class KosmitaApi {
                 if (response.statusCode() < 200 || response.statusCode() >= 300) {
                     throw new IllegalStateException(result.has("error") ? result.get("error").getAsString() : "HTTP " + response.statusCode());
                 }
-                String answer = result.has("text") ? result.get("text").getAsString() : "Nie otrzymałem odpowiedzi.";
+                String answer = result.has("text") ? result.get("text").getAsString() : "No response received.";
                 synchronized (KosmitaApi.class) {
-                    JsonObject model = new JsonObject();
-                    model.addProperty("role", "model");
-                    JsonArray answerParts = new JsonArray();
-                    JsonObject answerPart = new JsonObject();
-                    answerPart.addProperty("text", answer);
-                    answerParts.add(answerPart);
-                    model.add("parts", answerParts);
-                    HISTORY.add(model);
-                    while (HISTORY.size() > 20) HISTORY.remove(0);
+                    addModelMessage(answer);
                 }
                 callback.accept(answer);
             } catch (Exception exception) {
-                callback.accept("Błąd połączenia: " + exception.getMessage());
+                callback.accept("Connection error: " + exception.getMessage());
             }
         });
+    }
+
+    private static void addModelMessage(String answer) {
+        JsonObject model = new JsonObject();
+        model.addProperty("role", "model");
+        JsonArray answerParts = new JsonArray();
+        JsonObject answerPart = new JsonObject();
+        answerPart.addProperty("text", answer);
+        answerParts.add(answerPart);
+        model.add("parts", answerParts);
+        HISTORY.add(model);
+        while (HISTORY.size() > 20) HISTORY.remove(0);
     }
 
     static synchronized void clearHistory() {
