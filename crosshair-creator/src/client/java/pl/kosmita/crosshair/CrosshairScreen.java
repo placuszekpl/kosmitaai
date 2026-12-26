@@ -26,7 +26,7 @@ public final class CrosshairScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("Wgraj obraz PNG"), button -> importImage())
             .bounds(left + 10, y, panelWidth - 20, 22).build());
         addRenderableWidget(Button.builder(Component.literal("Stwórz własny celownik"), button ->
-            Minecraft.getInstance().setScreen(new CrosshairEditorScreen(this)))
+            Minecraft.getInstance().gui.setScreen(new CrosshairEditorScreen(this)))
             .bounds(left + 10, y + 27, panelWidth - 20, 22).build());
 
         addRenderableWidget(Button.builder(Component.literal("Preset: Krzyżyk"), button -> {
