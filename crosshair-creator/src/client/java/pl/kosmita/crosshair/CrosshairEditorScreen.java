@@ -38,10 +38,10 @@ public final class CrosshairEditorScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("Wyczyść"), button -> {
             for (int y = 0; y < GRID; y++)
                 for (int x = 0; x < GRID; x++) CrosshairData.setPixel(x, y, false);
-            Minecraft.getInstance().setScreen(new CrosshairEditorScreen(parent));
+            Minecraft.getInstance().gui.setScreen(new CrosshairEditorScreen(parent));
         }).bounds(width / 2 - 105, buttonY, 100, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Gotowe"), button ->
-            Minecraft.getInstance().setScreen(parent))
+            Minecraft.getInstance().gui.setScreen(parent))
             .bounds(width / 2 + 5, buttonY, 100, 20).build());
     }
 
