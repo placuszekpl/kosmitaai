@@ -83,6 +83,22 @@ final class CrosshairData {
         save();
     }
 
+    static void drawPreview(GuiGraphicsExtractor graphics, int centerX, int centerY) {
+        int drawWidth = image.getWidth() * scale;
+        int drawHeight = image.getHeight() * scale;
+        int left = centerX - drawWidth / 2;
+        int top = centerY - drawHeight / 2;
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                int color = image.getRGB(x, y);
+                if ((color >>> 24) != 0) {
+                    graphics.fill(left + x * scale, top + y * scale,
+                        left + (x + 1) * scale, top + (y + 1) * scale, color);
+                }
+            }
+        }
+    }
+
     static void draw(GuiGraphicsExtractor graphics) {
         int width = graphics.guiWidth();
         int height = graphics.guiHeight();
@@ -103,13 +119,13 @@ final class CrosshairData {
     }
 
     private static BufferedImage normalize(BufferedImage source) {
-        int max = 31;
+        int max = 15;
         double factor = Math.min(1.0, (double) max / Math.max(source.getWidth(), source.getHeight()));
         int w = Math.max(1, (int) Math.round(source.getWidth() * factor));
         int h = Math.max(1, (int) Math.round(source.getHeight() * factor));
-        BufferedImage result = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage result = new BufferedImage(max, max, BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = result.createGraphics();
-        graphics.drawImage(source, 0, 0, w, h, null);
+        graphics.drawImage(source, (max - w) / 2, (max - h) / 2, w, h, null);
         graphics.dispose();
         return result;
     }
@@ -125,8 +141,8 @@ final class CrosshairData {
     }
 
     private static BufferedImage makeDot() {
-        BufferedImage result = new BufferedImage(5, 5, BufferedImage.TYPE_INT_ARGB);
-        result.setRGB(2, 2, 0xFFFFFFFF);
+        BufferedImage result = new BufferedImage(15, 15, BufferedImage.TYPE_INT_ARGB);
+        result.setRGB(7, 7, 0xFFFFFFFF);
         return result;
     }
 
