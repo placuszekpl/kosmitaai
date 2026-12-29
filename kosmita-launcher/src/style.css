@@ -2,3 +2,5 @@
 .profileActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.profileActions button{padding:9px 12px;font-size:11px}.profileCard button{white-space:nowrap}#modResults{margin-top:14px}#modResults .profileCard small{max-width:680px;line-height:1.45}@media(max-width:700px){.profileCard{align-items:flex-start;flex-direction:column}.profileActions{width:100%}.formrow{grid-template-columns:1fr}}
 
 .offline-state{background:#14121c;border:1px solid #302a3d;border-radius:9px;padding:8px 12px;min-height:64px}.offline-state label{margin:2px 0 7px}.offline-state strong{color:#c5a5ff;font-size:14px}.offline-panel .hint{margin-bottom:0}
+
+.sklauncher-panel .sklauncher-controls{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}.sklauncher-panel .sklauncher-controls strong{display:block;color:#c5a5ff;font-size:12px;max-width:520px;overflow-wrap:anywhere;margin-top:8px}.sklauncher-buttons{display:flex;gap:9px;flex-wrap:wrap}.sklauncher-panel .hint{margin-bottom:0}
