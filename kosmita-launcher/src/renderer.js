@@ -3,12 +3,13 @@ let currentWorkDir = "";
 async function loadSkLauncher() {
   const info = await window.kosmita.getSkLauncher();
   $("skLauncherPath").textContent = info?.exePath || "Nie wybrano SKLaunchera — wskaż plik EXE";
-  currentWorkDir = info?.workDir || "";
-  $("gamePath").textContent = currentWorkDir || "Nie wybrano folderu gry";
-  await scan();
+  $("workDirPath").textContent = info?.workDir || "Nie wybrano folderu danych";
+  currentWorkDir = info?.gameDir || info?.workDir || "";
+  $("gamePath").textContent = currentWorkDir || "Nie wybrano folderu instalacji";
+  await scan(currentWorkDir);
 }
 async function chooseLauncher() {
-  try { const info = await window.kosmita.chooseSkLauncher(); if (info) { $("skLauncherPath").textContent = info.exePath; currentWorkDir = info.workDir; $("gamePath").textContent = currentWorkDir; } }
+  try { const info = await window.kosmita.chooseSkLauncher(); if (info) { $("skLauncherPath").textContent = info.exePath; $("workDirPath").textContent = info.workDir; currentWorkDir = info.gameDir || info.workDir; $("gamePath").textContent = currentWorkDir; await scan(currentWorkDir); } }
   catch (e) { alert(e.message || "Nie udało się wybrać SKLaunchera."); }
 }
 async function openLauncher() {
@@ -31,7 +32,7 @@ $("chooseSkLauncher").addEventListener("click", chooseLauncher);
 $("openSkLauncher").addEventListener("click", openLauncher);
 $("openSkLauncher2").addEventListener("click", openLauncher);
 $("choose").addEventListener("click", async () => {
-  try { const result = await window.kosmita.chooseFolder(); if (result) { currentWorkDir = result.workDir; $("gamePath").textContent = currentWorkDir; await scan(currentWorkDir); } }
+  try { const result = await window.kosmita.chooseFolder(); if (result) { currentWorkDir = result.gameDir || result.workDir; $("gamePath").textContent = currentWorkDir; await scan(currentWorkDir); } }
   catch (e) { alert(e.message || "Nie udało się wybrać folderu."); }
 });
 $("scan").addEventListener("click", () => scan(currentWorkDir || undefined));
@@ -66,7 +67,35 @@ $("modSearchForm").addEventListener("submit", async event => {
   } catch (e) { host.textContent = e.message || "Błąd wyszukiwania."; }
   finally { button.disabled = false; }
 });
-$("modsTab").addEventListener("click", () => $("modsPanel").scrollIntoView({ behavior: "smooth" }));
+$("chooseWorkDir").addEventListener("click", async () => {
+  try {
+    const info = await window.kosmita.chooseWorkDir();
+    if (info) {
+      $("workDirPath").textContent = info.workDir;
+      currentWorkDir = info.gameDir || info.workDir;
+      $("gamePath").textContent = currentWorkDir;
+      await scan(currentWorkDir);
+    }
+  } catch (e) { alert(e.message || "Nie udało się wybrać folderu danych."); }
+});
+$("curseForgeSearch").addEventListener("click", async () => {
+  const query = $("curseForgeQuery").value.trim();
+  try {
+    if (!query) { $("curseForgeStatus").textContent = "Wpisz nazwę moda."; return; }
+    await window.kosmita.searchCurseForge(query);
+    $("curseForgeStatus").textContent = "Otworzyłem wyniki CurseForge. Pobierz zgodny plik .jar, a potem zaimportuj go tutaj.";
+  } catch (e) { $("curseForgeStatus").textContent = e.message || "Nie udało się otworzyć CurseForge."; }
+});
+$("curseForgeImport").addEventListener("click", async () => {
+  try {
+    const result = await window.kosmita.importCurseForgeJar();
+    if (result) {
+      $("curseForgeStatus").textContent = "Dodano " + result.filename + " do " + result.gameDir + "\\mods";
+      await scan(currentWorkDir);
+    }
+  } catch (e) { $("curseForgeStatus").textContent = e.message || "Nie udało się zaimportować moda."; }
+});
+\n$("modsTab").addEventListener("click", () => $("modsPanel").scrollIntoView({ behavior: "smooth" }));
 $("settingsTab").addEventListener("click", () => $("launcherPanel").scrollIntoView({ behavior: "smooth" }));
 $("homeTab").addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
 loadSkLauncher().catch(e => alert(e.message || "Nie udało się wczytać ustawień SKLaunchera."));
