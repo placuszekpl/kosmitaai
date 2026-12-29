@@ -1,4 +1,4 @@
-name: Build Kosmita Launcher # builds the current launcher branch
+name: Build Kosmita Launcher # Builds the current launcher branch including Fabric and Modrinth support
 on:
   workflow_dispatch:
   push:
