@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, shell } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
+const crypto = require("node:crypto");
 
 function getDefaultGameDir() {
   if (process.platform === "win32") return path.join(process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming"), ".minecraft");
@@ -91,7 +92,20 @@ async function installFabricProfile(id) {
   const { file, profile } = profileFile(id);
   if (profile.loader !== "Fabric") throw new Error("Automatyczna instalacja obsługuje obecnie Fabric. Vanilla, Forge i NeoForge dodamy później.");
   const java = process.platform === "win32" ? "java.exe" : "java";
-  try { await runProcess(java, ["-version"]); } catch { throw new Error("Nie znaleziono Java. Zainstaluj Java 21 lub wersję wymaganą przez wybraną wersję Minecraft i uruchom ponownie launcher."); }
+  let javaOutput;
+  try { javaOutput = await runProcess(java, ["-version"]); } catch { throw new Error("Nie znaleziono Java. Zainstaluj wersję wymaganą przez wybraną wersję Minecraft i uruchom ponownie launcher."); }
+  const javaText = (javaOutput.stdout || "") + "\\n" + (javaOutput.stderr || "");
+  const javaMatch = javaText.match(/version\\s+"?(\\d+)(?:\\.|")/i);
+  const javaMajor = javaMatch ? Number(javaMatch[1]) : 0;
+  const mc = profile.version.match(/^(\\d+)\\.(\\d+)(?:\\.(\\d+))?/);
+  let requiredJava = 8;
+  if (mc) {
+    const major = Number(mc[1]), minor = Number(mc[2]), patch = Number(mc[3] || 0);
+    if (major >= 26) requiredJava = 25;
+    else if (major > 1 || (major === 1 && (minor > 20 || (minor === 20 && patch >= 5)))) requiredJava = 21;
+    else if (major === 1 && minor >= 18) requiredJava = 17;
+  }
+  if (!javaMajor || javaMajor < requiredJava) throw new Error("Minecraft " + profile.version + " wymaga Java " + requiredJava + " lub nowszej. Wykryto: " + (javaMajor || "nieznana wersja") + ".");
   fs.mkdirSync(profile.gameDir, { recursive: true });
   const loaderResponse = await fetch("https://meta.fabricmc.net/v2/versions/loader/" + encodeURIComponent(profile.version));
   if (!loaderResponse.ok) throw new Error("Fabric nie obsługuje wersji Minecraft " + profile.version + ".");
@@ -148,6 +162,6 @@ async function installModrinthVersion(profileId, projectId) {
   fs.mkdirSync(modsDir, { recursive: true });
   const safeName = path.basename(chosen.filename).replace(/[^a-zA-Z0-9._-]/g, "_");
   const target = path.join(modsDir, safeName);
-  fs.writeFileSync(target, Buffer.from(await response.arrayBuffer()));
+  fs.writeFileSync(target, fileBuffer);
   return { filename: safeName, path: target };
 }
