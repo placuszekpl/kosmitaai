@@ -4,5 +4,8 @@ contextBridge.exposeInMainWorld("kosmita", {
   chooseFolder: () => ipcRenderer.invoke("game:choose-folder"),
   listProfiles: () => ipcRenderer.invoke("profiles:list"),
   createProfile: (data) => ipcRenderer.invoke("profiles:create", data),
+  installProfile: (id) => ipcRenderer.invoke("profiles:install", id),
+  searchMods: (data) => ipcRenderer.invoke("mods:search", data),
+  installMod: (data) => ipcRenderer.invoke("mods:install", data),
   openExternal: (url) => ipcRenderer.invoke("open:external", url)
 });
