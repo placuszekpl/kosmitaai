@@ -1,4 +1,4 @@
-name: Build Kosmita Launcher
+name: Build Kosmita Launcher # builds the current launcher branch
 on:
   workflow_dispatch:
   push:
