@@ -95,7 +95,7 @@ $("curseForgeImport").addEventListener("click", async () => {
     }
   } catch (e) { $("curseForgeStatus").textContent = e.message || "Nie udało się zaimportować moda."; }
 });
-\n$("modsTab").addEventListener("click", () => $("modsPanel").scrollIntoView({ behavior: "smooth" }));
+$("modsTab").addEventListener("click", () => $("modsPanel").scrollIntoView({ behavior: "smooth" }));
 $("settingsTab").addEventListener("click", () => $("launcherPanel").scrollIntoView({ behavior: "smooth" }));
 $("homeTab").addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
 loadSkLauncher().catch(e => alert(e.message || "Nie udało się wczytać ustawień SKLaunchera."));
