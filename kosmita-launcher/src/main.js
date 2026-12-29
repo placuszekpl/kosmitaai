@@ -182,6 +182,11 @@ async function installModrinthVersion(profileId, projectId) {
   if (!chosen || !chosen.url || !chosen.filename.endsWith(".jar")) throw new Error("Modrinth nie udostępnia prawidłowego pliku JAR.");
   const response = await fetch(chosen.url);
   if (!response.ok) throw new Error("Pobieranie moda nie powiodło się.");
+  const fileBuffer = Buffer.from(await response.arrayBuffer());
+  if (chosen.hashes?.sha512) {
+    const actualHash = crypto.createHash("sha512").update(fileBuffer).digest("hex");
+    if (actualHash.toLowerCase() !== chosen.hashes.sha512.toLowerCase()) throw new Error("Weryfikacja sumy SHA-512 moda nie powiodła się. Plik nie został zapisany.");
+  }
   const modsDir = path.join(profile.gameDir, "mods");
   fs.mkdirSync(modsDir, { recursive: true });
   const safeName = path.basename(chosen.filename).replace(/[^a-zA-Z0-9._-]/g, "_");
