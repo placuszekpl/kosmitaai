@@ -34,7 +34,8 @@ function getSkLauncherPath() {
   return null;
 }
 function getSkLauncherInfo() {
-  return { exePath: getSkLauncherPath(), workDir: readConfig().workDir || defaultGameDir(), detected: !!getSkLauncherPath() };
+  const workDir = readConfig().workDir || defaultGameDir();
+  return { exePath: getSkLauncherPath(), workDir, gameDir: readConfig().gameDir || workDir, detected: !!getSkLauncherPath() };
 }
 async function chooseSkLauncher() {
   const result = await dialog.showOpenDialog({ title: "Wybierz SKlauncher.exe", properties: ["openFile"], filters: [{ name: "SKLauncher", extensions: ["exe"] }] });
@@ -48,16 +49,20 @@ async function chooseGameDir() {
   const result = await dialog.showOpenDialog({ title: "Wybierz folder gry używany przez SKLauncher", properties: ["openDirectory", "createDirectory"] });
   if (result.canceled || !result.filePaths[0]) return null;
   const workDir = result.filePaths[0];
-  writeConfig({ workDir });
-  return { workDir, scan: inspectGameDir(workDir) };
+  writeConfig({ gameDir: workDir });
+  return { workDir, gameDir: workDir, scan: inspectGameDir(workDir) };
 }
 function inspectGameDir(dir) {
   try {
-    const exists = fs.existsSync(dir) && fs.statSync(dir).isDirectory();
-    if (!exists) return { exists: false, path: dir, versions: [], mods: [], worlds: [] };
-    const folders = name => { const p = path.join(dir, name); return fs.existsSync(p) ? fs.readdirSync(p, { withFileTypes: true }).filter(x => x.isDirectory()).map(x => x.name) : []; };
-    const files = (name, ext) => { const p = path.join(dir, name); return fs.existsSync(p) ? fs.readdirSync(p).filter(x => x.toLowerCase().endsWith(ext)) : []; };
-    return { exists: true, path: dir, versions: folders("versions"), mods: files("mods", ".jar"), worlds: folders("saves") };
+    const gameDir = dir || readConfig().gameDir || readConfig().workDir || defaultGameDir();
+    const workDir = readConfig().workDir || defaultGameDir();
+    const exists = fs.existsSync(gameDir) && fs.statSync(gameDir).isDirectory();
+    const versionsPath = path.join(workDir, "versions");
+    const versions = fs.existsSync(versionsPath) ? fs.readdirSync(versionsPath, { withFileTypes: true }).filter(x => x.isDirectory()).map(x => x.name) : [];
+    if (!exists) return { exists: false, path: gameDir, versions, mods: [], worlds: [] };
+    const folders = name => { const p = path.join(gameDir, name); return fs.existsSync(p) ? fs.readdirSync(p, { withFileTypes: true }).filter(x => x.isDirectory()).map(x => x.name) : []; };
+    const files = (name, ext) => { const p = path.join(gameDir, name); return fs.existsSync(p) ? fs.readdirSync(p).filter(x => x.toLowerCase().endsWith(ext)) : []; };
+    return { exists: true, path: gameDir, versions, mods: files("mods", ".jar"), worlds: folders("saves") };
   } catch (e) { return { exists: false, path: dir, error: e.message, versions: [], mods: [], worlds: [] }; }
 }
 function openSkLauncher() {
@@ -86,7 +91,7 @@ async function searchModrinth(query, version, loader) {
   return (data.hits || []).map(x => ({ id: x.project_id, slug: x.slug, title: x.title, description: x.description, downloads: x.downloads, icon: x.icon_url, url: "https://modrinth.com/mod/" + x.slug }));
 }
 async function installModrinthVersion(projectId, version, loader) {
-  const workDir = readConfig().workDir || defaultGameDir();
+  const workDir = readConfig().gameDir || readConfig().workDir || defaultGameDir();
   const mcVersion = String(version || "").trim();
   const modLoader = String(loader || "").toLowerCase();
   if (!fs.existsSync(workDir) || !fs.statSync(workDir).isDirectory()) throw new Error("Wybrany folder gry nie istnieje. Wybierz folder używany przez SKLauncher.");
@@ -114,6 +119,34 @@ async function installModrinthVersion(projectId, version, loader) {
   fs.writeFileSync(target, buffer, { flag: "wx" });
   return { filename: path.basename(target), path: target, workDir };
 }
+
+async function searchCurseForge(query) {
+  const q = String(query || "").trim();
+  if (!q) throw new Error("Wpisz nazwę moda.");
+  const url = new URL("https://www.curseforge.com/minecraft/search");
+  url.searchParams.set("class", "mc-mods");
+  url.searchParams.set("search", q);
+  await shell.openExternal(url.toString());
+  return { opened: true, url: url.toString() };
+}
+async function importCurseForgeJar() {
+  const result = await dialog.showOpenDialog({ title: "Wybierz pobrany plik moda CurseForge (.jar)", properties: ["openFile"], filters: [{ name: "Minecraft mod JAR", extensions: ["jar"] }] });
+  if (result.canceled || !result.filePaths[0]) return null;
+  const source = result.filePaths[0];
+  const gameDir = readConfig().gameDir || readConfig().workDir || defaultGameDir();
+  if (!fs.existsSync(gameDir) || !fs.statSync(gameDir).isDirectory()) throw new Error("Najpierw wybierz istniejący folder Game Directory tej instalacji.");
+  const buffer = fs.readFileSync(source);
+  if (buffer.length < 4 || buffer.subarray(0, 2).toString() !== "PK") throw new Error("Wybrany plik nie wygląda na archiwum JAR.");
+  const modsDir = path.join(gameDir, "mods");
+  fs.mkdirSync(modsDir, { recursive: true });
+  const base = path.basename(source).replace(/[^a-zA-Z0-9._-]/g, "_");
+  const ext = path.extname(base), stem = path.basename(base, ext);
+  let target = path.join(modsDir, base), n = 2;
+  while (fs.existsSync(target)) target = path.join(modsDir, stem + "-" + n++ + ext);
+  fs.copyFileSync(source, target, fs.constants.COPYFILE_EXCL);
+  return { filename: path.basename(target), path: target, gameDir };
+}
+
 function createWindow() {
   const win = new BrowserWindow({ width: 1180, height: 760, minWidth: 900, minHeight: 620, backgroundColor: "#111019", title: "Kosmita Launcher", webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false } });
   win.loadFile(path.join(__dirname, "index.html"));
@@ -124,7 +157,9 @@ ipcMain.handle("sklauncher:get", () => getSkLauncherInfo());
 ipcMain.handle("sklauncher:choose", () => chooseSkLauncher());
 ipcMain.handle("sklauncher:open", () => openSkLauncher());
 ipcMain.handle("game:choose-folder", () => chooseGameDir());
-ipcMain.handle("game:inspect", (_event, customPath) => inspectGameDir(typeof customPath === "string" && customPath.trim() ? customPath : (readConfig().workDir || defaultGameDir())));
+ipcMain.handle("game:inspect", (_event, customPath) => inspectGameDir(typeof customPath === "string" && customPath.trim() ? customPath : (readConfig().gameDir || readConfig().workDir || defaultGameDir())));
 ipcMain.handle("mods:search", (_event, data) => searchModrinth(data.query, data.version, data.loader));
 ipcMain.handle("mods:install", (_event, data) => installModrinthVersion(data.projectId, data.version, data.loader));
+ipcMain.handle("curseforge:search", (_event, query) => searchCurseForge(query));
+ipcMain.handle("curseforge:import-jar", () => importCurseForgeJar());
 ipcMain.handle("open:external", (_event, url) => { if (typeof url === "string" && /^https:\/\//.test(url)) shell.openExternal(url); });
