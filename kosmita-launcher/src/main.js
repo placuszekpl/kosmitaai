@@ -89,10 +89,16 @@ function runProcess(command, args, options = {}) {
 }
 async function installFabricProfile(id) {
   const { file, profile } = profileFile(id);
-  if (!["Fabric", "Vanilla"].includes(profile.loader)) throw new Error("Automatyczna instalacja obsługuje obecnie Fabric. Forge i NeoForge dodamy później.");
+  if (profile.loader !== "Fabric") throw new Error("Automatyczna instalacja obsługuje obecnie Fabric. Vanilla, Forge i NeoForge dodamy później.");
   const java = process.platform === "win32" ? "java.exe" : "java";
   try { await runProcess(java, ["-version"]); } catch { throw new Error("Nie znaleziono Java. Zainstaluj Java 21 lub wersję wymaganą przez wybraną wersję Minecraft i uruchom ponownie launcher."); }
   fs.mkdirSync(profile.gameDir, { recursive: true });
+  const loaderResponse = await fetch("https://meta.fabricmc.net/v2/versions/loader/" + encodeURIComponent(profile.version));
+  if (!loaderResponse.ok) throw new Error("Fabric nie obsługuje wersji Minecraft " + profile.version + ".");
+  const loaderData = await loaderResponse.json();
+  const latestLoader = loaderData.find(x => x.loader?.version && x.loader?.stable) || loaderData[0];
+  if (!latestLoader?.loader?.version) throw new Error("Nie znaleziono kompatybilnego loadera Fabric.");
+  const loaderVersion = latestLoader.loader.version;
   const installerVersion = "1.0.3";
   const installerUrl = "https://maven.fabricmc.net/net/fabricmc/fabric-installer/" + installerVersion + "/fabric-installer-" + installerVersion + ".jar";
   const installerPath = path.join(app.getPath("temp"), "fabric-installer-" + installerVersion + ".jar");
@@ -103,7 +109,7 @@ async function installFabricProfile(id) {
   fs.writeFileSync(file, JSON.stringify(profile, null, 2));
   try {
     const args = ["-jar", installerPath, "client", "-dir", profile.gameDir, "-mcversion", profile.version, "-downloadMinecraft"];
-    if (profile.loader === "Fabric") args.push("-loader", "0.18.4");
+    args.push("-loader", loaderVersion);
     await runProcess(java, args);
     profile.status = "installed";
     profile.installedAt = new Date().toISOString();
