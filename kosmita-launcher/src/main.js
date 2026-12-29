@@ -45,6 +45,13 @@ async function chooseSkLauncher() {
   writeConfig({ exePath });
   return getSkLauncherInfo();
 }
+async function chooseWorkDir() {
+  const result = await dialog.showOpenDialog({ title: "Wybierz folder danych SKLauncher", properties: ["openDirectory", "createDirectory"] });
+  if (result.canceled || !result.filePaths[0]) return null;
+  const workDir = result.filePaths[0];
+  writeConfig({ workDir });
+  return getSkLauncherInfo();
+}
 async function chooseGameDir() {
   const result = await dialog.showOpenDialog({ title: "Wybierz folder gry używany przez SKLauncher", properties: ["openDirectory", "createDirectory"] });
   if (result.canceled || !result.filePaths[0]) return null;
@@ -157,6 +164,7 @@ ipcMain.handle("sklauncher:get", () => getSkLauncherInfo());
 ipcMain.handle("sklauncher:choose", () => chooseSkLauncher());
 ipcMain.handle("sklauncher:open", () => openSkLauncher());
 ipcMain.handle("game:choose-folder", () => chooseGameDir());
+ipcMain.handle("game:choose-workdir", () => chooseWorkDir());
 ipcMain.handle("game:inspect", (_event, customPath) => inspectGameDir(typeof customPath === "string" && customPath.trim() ? customPath : (readConfig().gameDir || readConfig().workDir || defaultGameDir())));
 ipcMain.handle("mods:search", (_event, data) => searchModrinth(data.query, data.version, data.loader));
 ipcMain.handle("mods:install", (_event, data) => installModrinthVersion(data.projectId, data.version, data.loader));
