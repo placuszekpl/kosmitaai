@@ -25,6 +25,28 @@ function inspectGameDir(dir) {
   } catch (e) { return { exists: false, path: dir, error: e.message, versions: [], mods: [], worlds: [] }; }
 }
 function profilesRoot() { return path.join(app.getPath("userData"), "profiles"); }
+function offlineAccountFile() { return path.join(app.getPath("userData"), "offline-account.json"); }
+function makeOfflineUuid(username) {
+  const bytes = crypto.createHash("md5").update("OfflinePlayer:" + username, "utf8").digest();
+  bytes[6] = (bytes[6] & 0x0f) | 0x30;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.toString("hex");
+  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join("-");
+}
+function getOfflineAccount() {
+  const file = offlineAccountFile();
+  if (!fs.existsSync(file)) return null;
+  try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; }
+}
+function setOfflineAccount(input) {
+  const username = String(input?.username || "").trim();
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(username)) throw new Error("Nick musi mieć od 3 do 16 znaków: litery A–Z, cyfry i podkreślenie.");
+  const account = { type: "offline", username, uuid: makeOfflineUuid(username), updatedAt: new Date().toISOString() };
+  const file = offlineAccountFile();
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(account, null, 2), "utf8");
+  return account;
+}
 function listProfiles() {
   const root = profilesRoot();
   fs.mkdirSync(root, { recursive: true });
@@ -64,6 +86,8 @@ ipcMain.handle("game:choose-folder", async () => {
   return result.canceled ? null : result.filePaths[0];
 });
 ipcMain.handle("profiles:list", () => listProfiles());
+ipcMain.handle("account:offline:get", () => getOfflineAccount());
+ipcMain.handle("account:offline:set", (_event, input) => setOfflineAccount(input));
 ipcMain.handle("profiles:create", (_event, input) => createProfile(input));
 ipcMain.handle("profiles:install", (_event, id) => installFabricProfile(id));
 ipcMain.handle("mods:search", (_event, data) => searchModrinth(data.query, data.version, data.loader));
