@@ -7,5 +7,7 @@ contextBridge.exposeInMainWorld("kosmita", {
   chooseFolder: () => ipcRenderer.invoke("game:choose-folder"),
   searchMods: (data) => ipcRenderer.invoke("mods:search", data),
   installMod: (data) => ipcRenderer.invoke("mods:install", data),
+  searchCurseForge: (query) => ipcRenderer.invoke("curseforge:search", query),
+  importCurseForgeJar: () => ipcRenderer.invoke("curseforge:import-jar"),
   openExternal: (url) => ipcRenderer.invoke("open:external", url)
 });
