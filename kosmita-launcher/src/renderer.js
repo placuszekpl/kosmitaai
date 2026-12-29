@@ -28,6 +28,27 @@ function renderProfiles(items) {
     host.append(card);
   }
 }
+async function loadOfflineAccount() {
+  const account = await window.kosmita.getOfflineAccount();
+  if (account?.username) {
+    $("offlineUsername").value = account.username;
+    $("offlineAccountState").textContent = account.username;
+  } else {
+    $("offlineAccountState").textContent = "Nie ustawiono profilu";
+  }
+}
+$("offlineAccountForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = $("offlineAccountForm").querySelector("button");
+  button.disabled = true;
+  try {
+    const account = await window.kosmita.setOfflineAccount({username:$("offlineUsername").value});
+    $("offlineUsername").value = account.username;
+    $("offlineAccountState").textContent = account.username;
+    alert("Zapisano lokalny profil offline: " + account.username);
+  } catch (e) { alert(e.message || "Nie udało się zapisać profilu offline."); }
+  finally { button.disabled = false; }
+});
 $("scan").addEventListener("click", () => scan());
 $("choose").addEventListener("click", async () => { const dir = await window.kosmita.chooseFolder(); if (dir) scan(dir); });
 $("profileForm").addEventListener("submit", async (event) => {
