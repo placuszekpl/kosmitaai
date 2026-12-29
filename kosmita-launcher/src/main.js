@@ -65,10 +65,11 @@ function openSkLauncher() {
   if (!exePath) throw new Error("Najpierw wybierz plik SKlauncher.exe.");
   const workDir = readConfig().workDir || defaultGameDir();
   if (!path.isAbsolute(workDir)) throw new Error("Folder gry musi być ścieżką bezwzględną.");
-  const child = spawn(exePath, ["--workDir", workDir], { cwd: path.dirname(exePath), detached: true, stdio: "ignore", windowsHide: false });
-  child.on("error", () => {});
-  child.unref();
-  return { opened: true, exePath, workDir };
+  return new Promise((resolve, reject) => {
+    const child = spawn(exePath, ["--workDir", workDir], { cwd: path.dirname(exePath), detached: true, stdio: "ignore", windowsHide: false });
+    child.once("error", error => reject(new Error("Nie udało się uruchomić SKLaunchera: " + error.message)));
+    child.once("spawn", () => { child.unref(); resolve({ opened: true, exePath, workDir }); });
+  });
 }
 async function searchModrinth(query, version, loader) {
   const q = String(query || "").trim();
