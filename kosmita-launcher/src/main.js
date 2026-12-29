@@ -64,4 +64,84 @@ ipcMain.handle("game:choose-folder", async () => {
 });
 ipcMain.handle("profiles:list", () => listProfiles());
 ipcMain.handle("profiles:create", (_event, input) => createProfile(input));
+ipcMain.handle("profiles:install", (_event, id) => installFabricProfile(id));
+ipcMain.handle("mods:search", (_event, data) => searchModrinth(data.query, data.version, data.loader));
+ipcMain.handle("mods:install", (_event, data) => installModrinthVersion(data.profileId, data.projectId));
 ipcMain.handle("open:external", (_event, url) => { if (typeof url === "string" && /^https:\/\//.test(url)) shell.openExternal(url); });
+
+function profileFile(id) {
+  if (typeof id !== "string" || !/^[a-z0-9_-]+$/.test(id)) throw new Error("Nieprawidłowy profil.");
+  const root = profilesRoot();
+  const file = path.join(root, id, "profile.json");
+  if (!fs.existsSync(file)) throw new Error("Nie znaleziono profilu.");
+  return { file, profile: JSON.parse(fs.readFileSync(file, "utf8")) };
+}
+function runProcess(command, args, options = {}) {
+  const { spawn } = require("node:child_process");
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { windowsHide: true, ...options });
+    let stdout = "", stderr = "";
+    child.stdout?.on("data", d => stdout += d.toString());
+    child.stderr?.on("data", d => stderr += d.toString());
+    child.on("error", reject);
+    child.on("close", code => code === 0 ? resolve({ stdout, stderr }) : reject(new Error(stderr || stdout || command + " zakończył się kodem " + code)));
+  });
+}
+async function installFabricProfile(id) {
+  const { file, profile } = profileFile(id);
+  if (!["Fabric", "Vanilla"].includes(profile.loader)) throw new Error("Automatyczna instalacja obsługuje obecnie Fabric. Forge i NeoForge dodamy później.");
+  const java = process.platform === "win32" ? "java.exe" : "java";
+  try { await runProcess(java, ["-version"]); } catch { throw new Error("Nie znaleziono Java. Zainstaluj Java 21 lub wersję wymaganą przez wybraną wersję Minecraft i uruchom ponownie launcher."); }
+  fs.mkdirSync(profile.gameDir, { recursive: true });
+  const installerVersion = "1.0.3";
+  const installerUrl = "https://maven.fabricmc.net/net/fabricmc/fabric-installer/" + installerVersion + "/fabric-installer-" + installerVersion + ".jar";
+  const installerPath = path.join(app.getPath("temp"), "fabric-installer-" + installerVersion + ".jar");
+  const response = await fetch(installerUrl);
+  if (!response.ok) throw new Error("Nie udało się pobrać instalatora Fabric (" + response.status + ").");
+  fs.writeFileSync(installerPath, Buffer.from(await response.arrayBuffer()));
+  profile.status = "installing";
+  fs.writeFileSync(file, JSON.stringify(profile, null, 2));
+  try {
+    const args = ["-jar", installerPath, "client", "-dir", profile.gameDir, "-mcversion", profile.version, "-downloadMinecraft"];
+    if (profile.loader === "Fabric") args.push("-loader", "0.18.4");
+    await runProcess(java, args);
+    profile.status = "installed";
+    profile.installedAt = new Date().toISOString();
+    fs.writeFileSync(file, JSON.stringify(profile, null, 2));
+    return profile;
+  } catch (error) {
+    profile.status = "error";
+    profile.lastError = error.message;
+    fs.writeFileSync(file, JSON.stringify(profile, null, 2));
+    throw error;
+  } finally { try { fs.unlinkSync(installerPath); } catch {} }
+}
+async function searchModrinth(query, version, loader) {
+  const q = String(query || "").trim();
+  if (!q) throw new Error("Wpisz nazwę moda.");
+  const facets = JSON.stringify([["project_type:mod"], ["versions:" + version], ["categories:" + String(loader || "fabric").toLowerCase()]]);
+  const url = "https://api.modrinth.com/v2/search?query=" + encodeURIComponent(q) + "&limit=12&facets=" + encodeURIComponent(facets);
+  const response = await fetch(url, { headers: { "User-Agent": "KosmitaLauncher/0.2 (launcher)" } });
+  if (!response.ok) throw new Error("Modrinth nie odpowiada (" + response.status + ").");
+  const data = await response.json();
+  return (data.hits || []).map(x => ({ id:x.project_id, slug:x.slug, title:x.title, description:x.description, downloads:x.downloads, icon:x.icon_url, url:"https://modrinth.com/mod/" + x.slug }));
+}
+async function installModrinthVersion(profileId, projectId) {
+  const { profile } = profileFile(profileId);
+  if (profile.loader !== "Fabric") throw new Error("Instalowanie modów Modrinth jest obecnie dostępne dla profili Fabric.");
+  const detailsResponse = await fetch("https://api.modrinth.com/v2/project/" + encodeURIComponent(projectId) + "/version?game_versions=" + encodeURIComponent(JSON.stringify([profile.version])) + "&loaders=" + encodeURIComponent(JSON.stringify(["fabric"])), { headers: { "User-Agent": "KosmitaLauncher/0.2 (launcher)" } });
+  if (!detailsResponse.ok) throw new Error("Nie udało się pobrać wersji moda.");
+  const versions = await detailsResponse.json();
+  const release = versions.find(v => v.files?.some(f => f.primary)) || versions[0];
+  if (!release) throw new Error("Brak wersji tego moda zgodnej z Minecraft " + profile.version + " i Fabric.");
+  const chosen = release.files.find(f => f.primary) || release.files[0];
+  if (!chosen || !chosen.url || !chosen.filename.endsWith(".jar")) throw new Error("Modrinth nie udostępnia prawidłowego pliku JAR.");
+  const response = await fetch(chosen.url);
+  if (!response.ok) throw new Error("Pobieranie moda nie powiodło się.");
+  const modsDir = path.join(profile.gameDir, "mods");
+  fs.mkdirSync(modsDir, { recursive: true });
+  const safeName = path.basename(chosen.filename).replace(/[^a-zA-Z0-9._-]/g, "_");
+  const target = path.join(modsDir, safeName);
+  fs.writeFileSync(target, Buffer.from(await response.arrayBuffer()));
+  return { filename: safeName, path: target };
+}
