@@ -1,4 +1,22 @@
 const $ = (id) => document.getElementById(id);
+async function loadSkLauncher() {
+  const info = await window.kosmita.getSkLauncher();
+  $("skLauncherPath").textContent = info?.exePath || "Nie wybrano SKLaunchera";
+}
+$("chooseSkLauncher").addEventListener("click", async () => {
+  try {
+    const result = await window.kosmita.chooseSkLauncher();
+    if (result) $("skLauncherPath").textContent = result.exePath;
+  } catch (e) { alert(e.message || "Nie udało się zapisać SKLaunchera."); }
+});
+$("openSkLauncher").addEventListener("click", async () => {
+  const button = $("openSkLauncher"); button.disabled = true;
+  try {
+    const result = await window.kosmita.openSkLauncher();
+    alert("Otworzono SKLauncher. Wybierz tam swoją instalację i konto.");
+  } catch (e) { alert(e.message || "Nie udało się otworzyć SKLaunchera."); }
+  finally { button.disabled = false; }
+});
 async function scan(dir) {
   const result = await window.kosmita.inspectGame(dir);
   $("gamePath").textContent = result.path;
@@ -107,4 +125,5 @@ $("modProfile").addEventListener("focus", async () => {
 $("modsTab").addEventListener("click", () => $("modSearchForm").scrollIntoView({behavior:"smooth"}));
 $("settingsTab").addEventListener("click", () => alert("Ustawienia konta i launchera pojawią się w kolejnym etapie."));
 scan();
+loadSkLauncher();
 window.kosmita.listProfiles().then(items => { renderProfiles(items); const select = $("modProfile"); for (const p of items) { const option = document.createElement("option"); option.value=p.id; option.textContent=p.name+" · "+p.version+" ("+p.loader+")"; select.append(option); } }).catch(() => {});
