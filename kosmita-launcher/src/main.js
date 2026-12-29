@@ -94,10 +94,10 @@ async function installFabricProfile(id) {
   const java = process.platform === "win32" ? "java.exe" : "java";
   let javaOutput;
   try { javaOutput = await runProcess(java, ["-version"]); } catch { throw new Error("Nie znaleziono Java. Zainstaluj wersję wymaganą przez wybraną wersję Minecraft i uruchom ponownie launcher."); }
-  const javaText = (javaOutput.stdout || "") + "\\n" + (javaOutput.stderr || "");
-  const javaMatch = javaText.match(/version\\s+"?(\\d+)(?:\\.|")/i);
+  const javaText = (javaOutput.stdout || "") + "\n" + (javaOutput.stderr || "");
+  const javaMatch = javaText.match(/version\s+"?(\d+)(?:\.|")/i);
   const javaMajor = javaMatch ? Number(javaMatch[1]) : 0;
-  const mc = profile.version.match(/^(\\d+)\\.(\\d+)(?:\\.(\\d+))?/);
+  const mc = profile.version.match(/^(\d+)\.(\d+)(?:\.(\d+))?/);
   let requiredJava = 8;
   if (mc) {
     const major = Number(mc[1]), minor = Number(mc[2]), patch = Number(mc[3] || 0);
