@@ -21,7 +21,10 @@ function renderProfiles(items) {
     const sub = document.createElement("small"); sub.textContent = (p.loader || "Vanilla") + " · Minecraft " + (p.version || "—");
     const path = document.createElement("small"); path.textContent = p.gameDir || "Nieprawidłowy profil"; path.className = "profilePath";
     info.append(title, sub, path); card.append(info);
-    const tag = document.createElement("span"); tag.className = "pill purple"; tag.textContent = "UTWORZONY"; card.append(tag);
+    const actions = document.createElement("div"); actions.className = "profileActions";
+    const tag = document.createElement("span"); tag.className = "pill purple"; tag.textContent = p.status === "installed" ? "ZAINSTALOWANY" : (p.status || "UTWORZONY").toUpperCase(); actions.append(tag);
+    if (p.loader === "Fabric") { const install = document.createElement("button"); install.className = "secondary"; install.textContent = p.status === "installed" ? "Napraw / zainstaluj ponownie" : "Instaluj Fabric"; install.dataset.installId = p.id; actions.append(install); }
+    card.append(actions);
     host.append(card);
   }
 }
@@ -38,7 +41,49 @@ $("profileForm").addEventListener("submit", async (event) => {
   } catch (e) { alert(e.message || "Nie udało się utworzyć profilu."); }
   finally { button.disabled = false; }
 });
-$("modsTab").addEventListener("click", () => alert("Przeglądarka Modrinth i CurseForge pojawi się w kolejnym etapie."));
+$("profilesList").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-install-id]");
+  if (!button) return;
+  button.disabled = true; button.textContent = "Instalowanie…";
+  try {
+    await window.kosmita.installProfile(button.dataset.installId);
+    renderProfiles(await window.kosmita.listProfiles());
+    alert("Fabric i pliki Minecraft zostały zainstalowane w osobnym folderze profilu.");
+  } catch (e) { alert(e.message || "Instalacja nie powiodła się."); }
+  finally { button.disabled = false; }
+});
+$("modSearchForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const profile = (await window.kosmita.listProfiles()).find(p => p.id === $("modProfile").value);
+  if (!profile) { alert("Najpierw utwórz profil Fabric."); return; }
+  const button = $("modSearchForm").querySelector("button"); button.disabled = true;
+  $("modResults").textContent = "Szukam modów na Modrinth…";
+  try {
+    const mods = await window.kosmita.searchMods({query:$("modQuery").value,version:profile.version,loader:profile.loader});
+    const host = $("modResults"); host.replaceChildren();
+    if (!mods.length) { host.textContent = "Nie znaleziono modów zgodnych z tą wersją i loaderem."; return; }
+    for (const mod of mods) {
+      const row = document.createElement("div"); row.className = "profileCard";
+      const info = document.createElement("div"); const title = document.createElement("strong"); title.textContent = mod.title;
+      const desc = document.createElement("small"); desc.textContent = mod.description || "";
+      info.append(title,desc); row.append(info);
+      const add = document.createElement("button"); add.className = "secondary"; add.textContent = "Dodaj"; add.addEventListener("click", async () => {
+        add.disabled = true; add.textContent = "Pobieranie…";
+        try { const result = await window.kosmita.installMod({profileId:profile.id,projectId:mod.id}); add.textContent = "Dodano ✓"; alert("Pobrano " + result.filename); }
+        catch(e) { add.disabled = false; add.textContent = "Dodaj"; alert(e.message || "Nie udało się pobrać moda."); }
+      });
+      row.append(add); host.append(row);
+    }
+  } catch(e) { $("modResults").textContent = e.message || "Błąd wyszukiwania."; }
+  finally { button.disabled = false; }
+});
+$("modProfile").addEventListener("focus", async () => {
+  const select = $("modProfile"); const selected = select.value;
+  select.replaceChildren();
+  for (const p of await window.kosmita.listProfiles()) { const option = document.createElement("option"); option.value=p.id; option.textContent=p.name+" · "+p.version+" ("+p.loader+")"; select.append(option); }
+  if ([...select.options].some(o=>o.value===selected)) select.value=selected;
+});
+$("modsTab").addEventListener("click", () => $("modSearchForm").scrollIntoView({behavior:"smooth"}));
 $("settingsTab").addEventListener("click", () => alert("Ustawienia konta i launchera pojawią się w kolejnym etapie."));
 scan();
-window.kosmita.listProfiles().then(renderProfiles).catch(() => {});
+window.kosmita.listProfiles().then(items => { renderProfiles(items); const select = $("modProfile"); for (const p of items) { const option = document.createElement("option"); option.value=p.id; option.textContent=p.name+" · "+p.version+" ("+p.loader+")"; select.append(option); } }).catch(() => {});
