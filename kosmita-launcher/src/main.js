@@ -26,6 +26,43 @@ function inspectGameDir(dir) {
 }
 function profilesRoot() { return path.join(app.getPath("userData"), "profiles"); }
 function offlineAccountFile() { return path.join(app.getPath("userData"), "offline-account.json"); }
+function skLauncherConfigFile() { return path.join(app.getPath("userData"), "sklauncher.json"); }
+function getSkLauncherPath() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(skLauncherConfigFile(), "utf8")).exePath;
+    if (saved && fs.existsSync(saved) && fs.statSync(saved).isFile()) return saved;
+  } catch {}
+  if (process.platform === "win32") {
+    const candidates = [
+      path.join(process.env.LOCALAPPDATA || "", "Programs", "SKlauncher", "SKlauncher.exe"),
+      path.join(process.env.LOCALAPPDATA || "", "SKlauncher", "SKlauncher.exe"),
+      path.join(process.env.PROGRAMFILES || "C:\\\\Program Files", "SKlauncher", "SKlauncher.exe"),
+      path.join(process.env["PROGRAMFILES(X86)"] || "C:\\\\Program Files (x86)", "SKlauncher", "SKlauncher.exe")
+    ];
+    const found = candidates.find(p => p && fs.existsSync(p));
+    if (found) return found;
+  }
+  return null;
+}
+async function chooseSkLauncher() {
+  const { canceled, filePaths } = await require("electron").dialog.showOpenDialog({
+    title: "Wybierz plik SKlauncher.exe",
+    properties: ["openFile"],
+    filters: [{ name: "SKLauncher", extensions: ["exe"] }]
+  });
+  if (canceled || !filePaths[0]) return null;
+  const exePath = filePaths[0];
+  if (path.basename(exePath).toLowerCase() !== "sklauncher.exe") throw new Error("Wybierz plik SKlauncher.exe.");
+  fs.writeFileSync(skLauncherConfigFile(), JSON.stringify({ exePath, updatedAt: new Date().toISOString() }, null, 2), "utf8");
+  return { exePath, detected: false };
+}
+async function openSkLauncher() {
+  const exePath = getSkLauncherPath();
+  if (!exePath) throw new Error("Nie znaleziono SKlauncher.exe. Kliknij „Wybierz SKLauncher.exe” i wskaż plik launchera.");
+  const error = await shell.openPath(exePath);
+  if (error) throw new Error("Nie udało się otworzyć SKLaunchera: " + error);
+  return { exePath, opened: true };
+}
 function makeOfflineUuid(username) {
   const bytes = crypto.createHash("md5").update("OfflinePlayer:" + username, "utf8").digest();
   bytes[6] = (bytes[6] & 0x0f) | 0x30;
@@ -79,6 +116,9 @@ function createWindow() {
 }
 app.whenReady().then(() => { createWindow(); app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); }); });
 app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
+ipcMain.handle("sklauncher:get", () => { const exePath = getSkLauncherPath(); return exePath ? { exePath, detected: true } : null; });
+ipcMain.handle("sklauncher:choose", () => chooseSkLauncher());
+ipcMain.handle("sklauncher:open", () => openSkLauncher());
 ipcMain.handle("game:inspect", (_event, customPath) => inspectGameDir(typeof customPath === "string" && customPath.trim() ? customPath : getDefaultGameDir()));
 ipcMain.handle("game:choose-folder", async () => {
   const { dialog } = require("electron");
