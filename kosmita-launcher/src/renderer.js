@@ -138,9 +138,11 @@ $("prepareInstance").addEventListener("click", async () => {
   const name = $("instanceName").value.trim();
   if (!version || !name) { $("standaloneStatus").textContent = "Wybierz wersję i wpisz nazwę instalacji."; return; }
   try {
-    const instance = await window.kosmita.prepareMinecraftInstance({ version, name });
-    $("standaloneStatus").textContent = "Utworzono odizolowany profil „" + instance.name + "”. Folder gry: " + instance.gameDir + ". To jeszcze nie pobiera ani nie uruchamia Minecrafta.";
-  } catch (error) { $("standaloneStatus").textContent = error.message || "Nie udało się przygotować instalacji."; }
+    const button = $("prepareInstance"); button.disabled = true; button.textContent = "Pobieranie plików…";
+    const instance = await window.kosmita.installVanillaVersion({ version, name });
+    $("standaloneStatus").textContent = "Zainstalowano Minecraft " + instance.version + ". Pobrano " + instance.downloadedLibraries + " bibliotek i " + instance.downloadedAssets + " zasobów. Folder: " + instance.gameDir + ". Do uruchomienia potrzebne jest jeszcze logowanie Microsoft.";
+    button.textContent = "Zainstalowano ✓";
+  } catch (error) { $("standaloneStatus").textContent = error.message || "Nie udało się zainstalować Minecrafta."; const button = $("prepareInstance"); button.disabled = false; button.textContent = "Pobierz i zainstaluj Minecraft"; }
 });
 $("checkJava").addEventListener("click", async () => {
   const result = await window.kosmita.detectJava();
