@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld("kosmita", {
   chooseSkLauncher: () => ipcRenderer.invoke("sklauncher:choose"),
   openSkLauncher: () => ipcRenderer.invoke("sklauncher:open"),
   inspectGame: (dir) => ipcRenderer.invoke("game:inspect", dir),
+  autoDetectGame: () => ipcRenderer.invoke("game:auto-detect"),
   chooseFolder: () => ipcRenderer.invoke("game:choose-folder"),
   chooseWorkDir: () => ipcRenderer.invoke("game:choose-workdir"),
   searchMods: (data) => ipcRenderer.invoke("mods:search", data),
