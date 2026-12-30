@@ -1,6 +1,7 @@
 const $ = id => document.getElementById(id);
 let currentWorkDir = "";
 async function loadSkLauncher() {
+  const detection = await window.kosmita.autoDetectGame();
   const info = await window.kosmita.getSkLauncher();
   $("skLauncherPath").textContent = info?.exePath || "Nie wybrano SKLaunchera — wskaż plik EXE";
   $("workDirPath").textContent = info?.workDir || "Nie wybrano folderu danych";
