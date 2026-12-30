@@ -149,3 +149,23 @@ $("checkJava").addEventListener("click", async () => {
   $("standaloneStatus").textContent = result.available ? "Wykryto Javę " + (result.version || "") + " (" + result.executable + ")." : "Nie wykryto Javy. " + (result.error || "Może być potrzebna osobna instalacja Java Runtime.");
 });
 loadStandaloneVersions();
+
+
+async function loadLauncherProfile() {
+  try {
+    const profile = await window.kosmita.getLauncherProfile();
+    if (profile?.mode === "offline" && profile.username) {
+      $("offlineUsername").value = profile.username;
+      $("offlineProfileStatus").textContent = "Zapisany profil lokalny: " + profile.username + ".";
+    }
+  } catch (error) { $("offlineProfileStatus").textContent = error.message || "Nie udało się odczytać profilu."; }
+}
+$("saveOfflineProfile").addEventListener("click", async () => {
+  const username = $("offlineUsername").value.trim();
+  const status = $("offlineProfileStatus");
+  try {
+    const profile = await window.kosmita.saveOfflineProfile(username);
+    status.textContent = "Zapisano lokalny profil: " + profile.username + ". Pamiętaj: to nie jest logowanie Microsoft i nie daje dostępu do serwerów wymagających autoryzacji.";
+  } catch (error) { status.textContent = error.message || "Nie udało się zapisać profilu."; }
+});
+loadLauncherProfile();
