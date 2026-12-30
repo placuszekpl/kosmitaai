@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("kosmita", {
   getMinecraftVersions: () => ipcRenderer.invoke("minecraft:versions"),
   prepareMinecraftInstance: (data) => ipcRenderer.invoke("minecraft:prepare-instance", data),
+  installVanillaVersion: (data) => ipcRenderer.invoke("minecraft:install-vanilla", data),
   detectJava: () => ipcRenderer.invoke("minecraft:java"),
   getSkLauncher: () => ipcRenderer.invoke("sklauncher:get"),
   chooseSkLauncher: () => ipcRenderer.invoke("sklauncher:choose"),
