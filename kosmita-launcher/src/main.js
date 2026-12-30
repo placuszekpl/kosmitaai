@@ -204,3 +204,5 @@ ipcMain.handle("minecraft:prepare-instance", (_event, data) => {
   return minecraftCore.createInstanceDirectory(app.getPath("userData"), name || version);
 });
 ipcMain.handle("minecraft:java", () => minecraftCore.detectJava());
+
+ipcMain.handle("minecraft:install-vanilla", (_event, data) => minecraftCore.installVanillaVersion(app.getPath("userData"), String(data?.name || ""), String(data?.version || "")));
