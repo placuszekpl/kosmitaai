@@ -1,6 +1,8 @@
 const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("kosmita", {
   getMinecraftVersions: () => ipcRenderer.invoke("minecraft:versions"),
+  getLauncherProfile: () => ipcRenderer.invoke("profile:get"),
+  saveOfflineProfile: (username) => ipcRenderer.invoke("profile:save-offline", username),
   prepareMinecraftInstance: (data) => ipcRenderer.invoke("minecraft:prepare-instance", data),
   installVanillaVersion: (data) => ipcRenderer.invoke("minecraft:install-vanilla", data),
   detectJava: () => ipcRenderer.invoke("minecraft:java"),
