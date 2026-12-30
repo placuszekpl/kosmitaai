@@ -1,4 +1,4 @@
-name: Build Kosmita Launcher # Builds the current launcher branch including Fabric and Modrinth support
+name: Build Kosmita Launcher
 on:
   workflow_dispatch:
   push:
@@ -18,7 +18,9 @@ jobs:
           node-version: 22
       - run: npm install
       - name: Check JavaScript syntax
-        run: node --check src/main.js && node --check src/preload.js && node --check src/renderer.js
+        run: npm run check
+      - name: Test standalone launcher foundation
+        run: npm test
       - run: npm run dist
       - uses: actions/upload-artifact@v4
         with:
