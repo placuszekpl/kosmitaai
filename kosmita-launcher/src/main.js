@@ -4,6 +4,7 @@ const path = require("node:path");
 const os = require("node:os");
 const crypto = require("node:crypto");
 const { spawn } = require("node:child_process");
+const minecraftCore = require("./minecraft-core");
 
 function defaultGameDir() {
   if (process.platform === "win32") return path.join(process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming"), ".minecraft");
@@ -194,3 +195,12 @@ ipcMain.handle("mods:install", (_event, data) => installModrinthVersion(data.pro
 ipcMain.handle("curseforge:search", (_event, query) => searchCurseForge(query));
 ipcMain.handle("curseforge:import-jar", () => importCurseForgeJar());
 ipcMain.handle("open:external", (_event, url) => { if (typeof url === "string" && /^https:\/\//.test(url)) shell.openExternal(url); });
+
+// Standalone engine foundation: official version catalog and isolated instances.
+ipcMain.handle("minecraft:versions", async () => minecraftCore.getVersionManifest());
+ipcMain.handle("minecraft:prepare-instance", (_event, data) => {
+  const name = String(data?.name || "").trim();
+  const version = minecraftCore.assertVersionId(data?.version);
+  return minecraftCore.createInstanceDirectory(app.getPath("userData"), name || version);
+});
+ipcMain.handle("minecraft:java", () => minecraftCore.detectJava());
