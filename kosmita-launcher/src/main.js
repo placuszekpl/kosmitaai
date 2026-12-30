@@ -206,3 +206,19 @@ ipcMain.handle("minecraft:prepare-instance", (_event, data) => {
 ipcMain.handle("minecraft:java", () => minecraftCore.detectJava());
 
 ipcMain.handle("minecraft:install-vanilla", (_event, data) => minecraftCore.installVanillaVersion(app.getPath("userData"), String(data?.name || ""), String(data?.version || "")));
+
+
+// Local offline profile metadata. This does not issue Minecraft authentication tokens.
+ipcMain.handle("profile:get", () => {
+  const profile = readConfig().launcherProfile;
+  return profile && profile.mode === "offline" ? profile : null;
+});
+ipcMain.handle("profile:save-offline", (_event, rawUsername) => {
+  const username = String(rawUsername || "").trim();
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(username)) {
+    throw new Error("Nick musi mieć 3–16 znaków: litery A–Z, cyfry lub podkreślenie.");
+  }
+  const profile = { mode: "offline", username, createdAt: new Date().toISOString() };
+  writeConfig({ launcherProfile: profile });
+  return profile;
+});
