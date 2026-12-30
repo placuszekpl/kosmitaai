@@ -59,12 +59,34 @@ async function chooseGameDir() {
   writeConfig({ gameDir: workDir });
   return { workDir, gameDir: workDir, scan: inspectGameDir(workDir) };
 }
+function autoDetectGameDir() {
+  const config = readConfig();
+  const candidates = [
+    config.gameDir,
+    config.workDir,
+    defaultGameDir(),
+    process.platform === "win32" ? path.join(process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming"), ".minecraft") : null
+  ].filter(Boolean);
+  const unique = [...new Set(candidates.map(p => path.resolve(p)))];
+  const scored = unique.map(candidate => {
+    try {
+      if (!fs.existsSync(candidate) || !fs.statSync(candidate).isDirectory()) return null;
+      const has = name => fs.existsSync(path.join(candidate, name)) && fs.statSync(path.join(candidate, name)).isDirectory();
+      const score = (has("versions") ? 4 : 0) + (has("mods") ? 3 : 0) + (has("saves") ? 2 : 0) + (has("assets") ? 1 : 0);
+      return { path: candidate, score };
+    } catch { return null; }
+  }).filter(Boolean).sort((a, b) => b.score - a.score);
+  const found = scored.find(item => item.score > 0);
+  if (!found) return { detected: false, candidates: unique, scan: inspectGameDir(defaultGameDir()) };
+  writeConfig({ gameDir: found.path });
+  return { detected: true, gameDir: found.path, score: found.score, scan: inspectGameDir(found.path) };
+}
 function inspectGameDir(dir) {
   try {
     const gameDir = dir || readConfig().gameDir || readConfig().workDir || defaultGameDir();
     const workDir = readConfig().workDir || defaultGameDir();
     const exists = fs.existsSync(gameDir) && fs.statSync(gameDir).isDirectory();
-    const versionsPath = path.join(workDir, "versions");
+    const versionsPath = path.join(gameDir, "versions");
     const versions = fs.existsSync(versionsPath) ? fs.readdirSync(versionsPath, { withFileTypes: true }).filter(x => x.isDirectory()).map(x => x.name) : [];
     if (!exists) return { exists: false, path: gameDir, versions, mods: [], worlds: [] };
     const folders = name => { const p = path.join(gameDir, name); return fs.existsSync(p) ? fs.readdirSync(p, { withFileTypes: true }).filter(x => x.isDirectory()).map(x => x.name) : []; };
@@ -164,6 +186,7 @@ ipcMain.handle("sklauncher:get", () => getSkLauncherInfo());
 ipcMain.handle("sklauncher:choose", () => chooseSkLauncher());
 ipcMain.handle("sklauncher:open", () => openSkLauncher());
 ipcMain.handle("game:choose-folder", () => chooseGameDir());
+ipcMain.handle("game:auto-detect", () => autoDetectGameDir());
 ipcMain.handle("game:choose-workdir", () => chooseWorkDir());
 ipcMain.handle("game:inspect", (_event, customPath) => inspectGameDir(typeof customPath === "string" && customPath.trim() ? customPath : (readConfig().gameDir || readConfig().workDir || defaultGameDir())));
 ipcMain.handle("mods:search", (_event, data) => searchModrinth(data.query, data.version, data.loader));
