@@ -4,7 +4,7 @@ async function loadSkLauncher() {
   const info = await window.kosmita.getSkLauncher();
   $("skLauncherPath").textContent = info?.exePath || "Nie wybrano SKLaunchera — wskaż plik EXE";
   $("workDirPath").textContent = info?.workDir || "Nie wybrano folderu danych";
-  currentWorkDir = info?.gameDir || info?.workDir || "";
+  currentWorkDir = detection?.gameDir || info?.gameDir || info?.workDir || "";
   $("gamePath").textContent = currentWorkDir || "Nie wybrano folderu instalacji";
   await scan(currentWorkDir);
 }
