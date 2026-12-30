@@ -100,3 +100,50 @@ $("modsTab").addEventListener("click", () => $("modsPanel").scrollIntoView({ beh
 $("settingsTab").addEventListener("click", () => $("launcherPanel").scrollIntoView({ behavior: "smooth" }));
 $("homeTab").addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
 loadSkLauncher().catch(e => alert(e.message || "Nie udało się wczytać ustawień SKLaunchera."));
+
+async function loadStandaloneVersions() {
+  const select = $("standaloneVersion");
+  const status = $("standaloneStatus");
+  try {
+    status.textContent = "Pobieram oficjalny katalog wersji Mojang…";
+    const manifest = await window.kosmita.getMinecraftVersions();
+    select.replaceChildren();
+    const groups = [
+      ["release", "Wydania stabilne"],
+      ["snapshot", "Snapshoty"],
+      ["old_beta", "Stare beta"],
+      ["old_alpha", "Stare alpha"]
+    ];
+    for (const [type, label] of groups) {
+      const entries = manifest.versions.filter(v => v.type === type);
+      if (!entries.length) continue;
+      const group = document.createElement("optgroup"); group.label = label;
+      for (const entry of entries) {
+        const option = document.createElement("option"); option.value = entry.id; option.textContent = entry.id;
+        group.append(option);
+      }
+      select.append(group);
+    }
+    const latest = manifest.latest?.release;
+    if (latest) select.value = latest;
+    status.textContent = "Załadowano " + manifest.versions.length + " oficjalnych wersji. Najnowsze wydanie: " + (latest || "brak danych") + ".";
+  } catch (error) {
+    status.textContent = error.message || "Nie udało się pobrać katalogu wersji.";
+    select.replaceChildren(new Option("Błąd pobierania wersji", ""));
+  }
+}
+$("refreshVersions").addEventListener("click", loadStandaloneVersions);
+$("prepareInstance").addEventListener("click", async () => {
+  const version = $("standaloneVersion").value;
+  const name = $("instanceName").value.trim();
+  if (!version || !name) { $("standaloneStatus").textContent = "Wybierz wersję i wpisz nazwę instalacji."; return; }
+  try {
+    const instance = await window.kosmita.prepareMinecraftInstance({ version, name });
+    $("standaloneStatus").textContent = "Utworzono odizolowany profil „" + instance.name + "”. Folder gry: " + instance.gameDir + ". To jeszcze nie pobiera ani nie uruchamia Minecrafta.";
+  } catch (error) { $("standaloneStatus").textContent = error.message || "Nie udało się przygotować instalacji."; }
+});
+$("checkJava").addEventListener("click", async () => {
+  const result = await window.kosmita.detectJava();
+  $("standaloneStatus").textContent = result.available ? "Wykryto Javę " + (result.version || "") + " (" + result.executable + ")." : "Nie wykryto Javy. " + (result.error || "Może być potrzebna osobna instalacja Java Runtime.");
+});
+loadStandaloneVersions();
